@@ -22,13 +22,16 @@ namespace SanctumBridge
 		}
 	}
 
-	/// <summary>The mod's settings page: Sanctum's key and port, and a connection test.</summary>
+	/// <summary>The mod's settings page: how to get the plugin for Sanctum, Sanctum's port, and a
+	/// connection test.</summary>
 	public class SanctumBridgeMod : Mod
 	{
+		/// <summary>Where Sanctum installs the plugin from: this mod's own repository.</summary>
+		private const string PluginAddress = "https://github.com/boomersama/BL-Sanctum-Bridge";
+
 		public static SanctumBridgeMod Instance { get; private set; }
 		public static SanctumBridgeSettings Settings { get; private set; }
 
-		private string typed = "";
 		private string portBuffer;
 		private string status;
 		private Color statusColor;
@@ -45,6 +48,12 @@ namespace SanctumBridge
 
 		public override string SettingsCategory() => "[BL] Sanctum Bridge";
 
+		public void OpenSettings()
+		{
+			if (!Find.WindowStack.IsOpen<Dialog_ModSettings>())
+				Find.WindowStack.Add(new Dialog_ModSettings(this));
+		}
+
 		/// <summary>The page closed: what the last test said may no longer be true next time.</summary>
 		public override void WriteSettings()
 		{
@@ -60,19 +69,12 @@ namespace SanctumBridge
 			list.Label("BLSanctumBridge.Settings.Intro".Translate());
 			list.Gap();
 
-			if (BridgeKey.Saved)
+			if (Widgets.ButtonText(Row(list, "BLSanctumBridge.Settings.Plugin".Translate()),
+				"BLSanctumBridge.Settings.CopyAddress".Translate()))
 			{
-				if (Widgets.ButtonText(Row(list, "BLSanctumBridge.Settings.KeySaved".Translate()),
-					"BLSanctumBridge.Settings.ForgetKey".Translate()))
-				{
-					ClearStatus();
-					if (!BridgeKey.Forget())
-						Messages.Message("BLSanctumBridge.Settings.KeyNotDeleted".Translate(), MessageTypeDefOf.RejectInput, false);
-				}
-			}
-			else
-			{
-				KeyBox(list);
+				GUIUtility.systemCopyBuffer = PluginAddress;
+				Messages.Message("BLSanctumBridge.Settings.Copied".Translate(PluginAddress),
+					MessageTypeDefOf.SilentInput, false);
 			}
 
 			int before = Settings.port;
@@ -82,16 +84,13 @@ namespace SanctumBridge
 				ClearStatus();
 			list.Gap();
 
-			if (BridgeKey.Saved)
+			if (list.ButtonText("BLSanctumBridge.Settings.Test".Translate(), null, 0.4f) && !testing)
+				_ = Test();
+			if (status != null)
 			{
-				if (list.ButtonText("BLSanctumBridge.Settings.Test".Translate(), null, 0.4f) && !testing)
-					_ = Test();
-				if (status != null)
-				{
-					GUI.color = statusColor;
-					list.Label(status);
-					GUI.color = Color.white;
-				}
+				GUI.color = statusColor;
+				list.Label(status);
+				GUI.color = Color.white;
 			}
 			list.End();
 		}
@@ -107,48 +106,32 @@ namespace SanctumBridge
 			return row.RightPart(0.6f);
 		}
 
-		/// <summary>Saves the key as soon as a whole one is pasted, and never shows it again.</summary>
-		private void KeyBox(Listing_Standard list)
-		{
-			typed = Widgets.TextField(Row(list, "BLSanctumBridge.Settings.PasteKey".Translate()), typed) ?? "";
-			if (typed.Length == 0)
-				return;
-			if (!BridgeKey.LooksRight(typed))
-			{
-				GUI.color = ColorLibrary.RedReadable;
-				list.Label("BLSanctumBridge.Settings.NotAKey".Translate());
-				GUI.color = Color.white;
-				return;
-			}
-			try
-			{
-				BridgeKey.Save(typed);
-				typed = "";
-				_ = Test();
-			}
-			catch (Exception e)
-			{
-				typed = "";
-				Log.Error("[BL] Sanctum Bridge: could not save the key: " + e.Message);
-				Messages.Message("BLSanctumBridge.Settings.KeyNotSaved".Translate(), MessageTypeDefOf.RejectInput, false);
-			}
-		}
-
 		private async Task Test()
 		{
 			ClearStatus();
-			int mine = tests;
+			int mine = tests, port = Settings.port;
 			testing = true;
 			Show("BLSanctumBridge.Settings.Testing".Translate(), Color.gray);
-			BridgeAnswer answer = await BridgeClient.Test();
-			// The key or the port changed, or the page was closed: this says nothing about now.
+			string problem = null;
+			try
+			{
+				await Task.Run(() => Bridge.Test(port));
+			}
+			catch (SanctumException e)
+			{
+				problem = e.Text(port);
+			}
+			catch (Exception e)
+			{
+				Log.Error("[BL] Sanctum Bridge: the connection test failed: " + e);
+				problem = "BLSanctumBridge.Settings.TestFailed".Translate();
+			}
+			// The port changed or the page was closed: this says nothing about now.
 			if (mine != tests)
 				return;
 			testing = false;
-			if (answer.Ok)
-				Show("BLSanctumBridge.Settings.Connected".Translate(), ColorLibrary.Green);
-			else
-				Show(answer.Problem(), ColorLibrary.RedReadable);
+			Show(problem ?? "BLSanctumBridge.Settings.Connected".Translate(),
+				problem == null ? ColorLibrary.Green : ColorLibrary.RedReadable);
 		}
 
 		private void ClearStatus()

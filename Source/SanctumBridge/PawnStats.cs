@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json.Nodes;
 using RimWorld;
 using Verse;
 
@@ -31,19 +30,14 @@ namespace SanctumBridge
 		/// The headings in the game's order. The game has several categories with the same name
 		/// ("Basics") and shows them as one, so they are one here too.
 		/// </summary>
-		public static IEnumerable<(string heading, string defName, JsonObject values)> Read(Pawn pawn)
+		public static IEnumerable<(string heading, string defName, List<KeyValuePair<string, string>> values)> Read(Pawn pawn)
 		{
 			foreach (IGrouping<string, Line> group in Lines(pawn).OrderBy(l => l.Category.displayOrder)
 				.ThenByDescending(l => l.Priority).ThenBy(l => l.Label)
 				.GroupBy(l => PawnCard.Label(l.Category.LabelCap)))
 			{
-				JsonObject values = new JsonObject();
-				foreach (Line line in group)
-					if (line.Label.Length > 0 && line.Value.Length > 0 && !values.ContainsKey(line.Label)
-						&& values.Count < PawnCard.MaxItems)
-						values.Add(line.Label, line.Value);
-				if (values.Count > 0)
-					yield return (group.Key, group.Select(l => l.Category.defName).MinBy(n => n.Length), values);
+				yield return (group.Key, group.Select(l => l.Category.defName).MinBy(n => n.Length),
+					group.Select(l => new KeyValuePair<string, string>(l.Label, l.Value)).ToList());
 			}
 		}
 

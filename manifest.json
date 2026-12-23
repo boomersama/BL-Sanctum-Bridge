@@ -1,0 +1,10 @@
+{
+	"id": "sanctum-bridge",
+	"name": "Sanctum Bridge",
+	"version": "0.2.0",
+	"description": "Lets RimWorld send your people here as character cards, with the [BL] Sanctum Bridge mod on this computer. It works while this plugin is on.",
+	"author": "boomer",
+	"sanctum": 1,
+	"permissions": [],
+	"ui": { "entry": "Plugin/index.html", "settings": true, "label": "Sanctum Bridge" }
+}

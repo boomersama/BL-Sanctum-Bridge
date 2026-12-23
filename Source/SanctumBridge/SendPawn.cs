@@ -13,33 +13,28 @@ namespace SanctumBridge
 		/// <summary>One at a time: a second click while one is on its way does nothing.</summary>
 		private static bool busy;
 
-		public static void Clicked(Pawn pawn)
+		public static void Clicked(Pawn pawn) => _ = Run(async () =>
+		{
+			// Everything about the pawn is read here, on the game's own thread.
+			PawnCard card = new PawnCard(pawn);
+			PawnPicture picture = PawnPicture.Take(pawn);
+			card.Parts.Picture = await Task.Run(() => picture?.ToPng());
+			await Send(card, Existing.Ask);
+		});
+
+		private static async Task Run(Func<Task> send)
 		{
 			if (busy)
 				return;
-			if (!BridgeKey.Saved)
-			{
-				// The settings page says how to get one.
-				Find.WindowStack.Add(new Dialog_ModSettings(SanctumBridgeMod.Instance));
-				return;
-			}
-			_ = Send(pawn);
-		}
-
-		private static async Task Send(Pawn pawn)
-		{
 			busy = true;
 			try
 			{
-				// Everything about the pawn is read here, on the game's own thread.
-				PawnCard card = new PawnCard(pawn);
-				PawnPicture picture = PawnPicture.Take(pawn);
-				card.Image = await Task.Run(() => picture?.ToPng());
-				await Send(card, "ask");
+				await send();
 			}
 			catch (Exception e)
 			{
-				Failed(e);
+				Log.Error("[BL] Sanctum Bridge: could not send the pawn: " + e);
+				Messages.Message("BLSanctumBridge.Failed".Translate(), MessageTypeDefOf.RejectInput, false);
 			}
 			finally
 			{
@@ -47,35 +42,25 @@ namespace SanctumBridge
 			}
 		}
 
-		private static async Task SendAgain(PawnCard card, string existing)
+		private static async Task Send(PawnCard card, Existing existing)
 		{
-			if (busy)
-				return;
-			busy = true;
+			int port = SanctumBridgeMod.Settings.port;
 			try
 			{
-				await Send(card, existing);
+				Sent sent = await Task.Run(() => Bridge.Send(port, card.Parts, card.Source, card.Colony, existing));
+				if (sent.Outcome == Outcome.Exists)
+					AskAboutExisting(card, PawnCard.Label(sent.Name));
+				else
+					Done(card, sent);
 			}
-			catch (Exception e)
+			catch (SanctumException e)
 			{
-				Failed(e);
-			}
-			finally
-			{
-				busy = false;
-			}
-		}
-
-		private static async Task Send(PawnCard card, string existing)
-		{
-			BridgeAnswer answer = await BridgeClient.Send(card.ToJson(existing));
-			if (answer.Code == "exists")
-				AskAboutExisting(card, answer.Name);
-			else if (answer.Ok)
-				Done(card, answer);
-			else
-				Messages.Message("BLSanctumBridge.NotSent".Translate(card.ShortName, answer.Problem()),
+				Messages.Message("BLSanctumBridge.NotSent".Translate(card.ShortName, e.Text(port)),
 					MessageTypeDefOf.RejectInput, false);
+				// The settings page has the steps to get the plugin.
+				if (e.Problem == Problem.NoPlugin)
+					SanctumBridgeMod.Instance.OpenSettings();
+			}
 		}
 
 		private static void AskAboutExisting(PawnCard card, string name)
@@ -84,30 +69,29 @@ namespace SanctumBridge
 				? "BLSanctumBridge.Exists".Translate(card.ShortName)
 				: "BLSanctumBridge.ExistsNamed".Translate(card.ShortName, name);
 			Find.WindowStack.Add(new Dialog_MessageBox(exists + "\n\n" + "BLSanctumBridge.ExistsUpdate".Translate(),
-				"BLSanctumBridge.UpdateCard".Translate(), () => _ = SendAgain(card, "update"),
+				"BLSanctumBridge.UpdateCard".Translate(), () => _ = Run(() => Send(card, Existing.Update)),
 				"Cancel".Translate())
 			{
 				buttonCText = "BLSanctumBridge.NewCard".Translate(),
-				buttonCAction = () => _ = SendAgain(card, "new"),
+				buttonCAction = () => _ = Run(() => Send(card, Existing.New)),
 				buttonCClose = true,
 				absorbInputAroundWindow = true
 			});
 		}
 
-		private static void Done(PawnCard card, BridgeAnswer answer)
+		private static void Done(PawnCard card, Sent sent)
 		{
-			string text = (answer.Code == "updated" ? "BLSanctumBridge.Updated" : "BLSanctumBridge.Sent")
+			string text = (sent.Outcome == Outcome.Updated ? "BLSanctumBridge.Updated" : "BLSanctumBridge.Sent")
 				.Translate(card.ShortName);
-			List<string> kept = answer.Kept.Select(card.PartLabel).Distinct().ToList();
+			List<string> kept = sent.Kept.Select(card.PartLabel).Distinct().ToList();
 			if (kept.Count > 0)
 				text += " " + "BLSanctumBridge.Kept".Translate(kept.ToCommaList());
 			Messages.Message(text, MessageTypeDefOf.TaskCompletion, false);
 		}
 
-		private static void Failed(Exception e)
-		{
-			Log.Error("[BL] Sanctum Bridge: could not send the pawn: " + e);
-			Messages.Message("BLSanctumBridge.Failed".Translate(), MessageTypeDefOf.RejectInput, false);
-		}
+		/// <summary>What went wrong, in words for the player.</summary>
+		public static string Text(this SanctumException e, int port) => e.Problem == Problem.Refused
+			? "BLSanctumBridge.Problem.Refused".Translate(PawnCard.Label(e.Message))
+			: ("BLSanctumBridge.Problem." + e.Problem).Translate(port);
 	}
 }

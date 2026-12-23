@@ -1,0 +1,57 @@
+.steps {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+	margin: 0;
+	padding-left: 1.3rem;
+	line-height: 1.45;
+}
+.steps li::marker {
+	color: var(--dim);
+}
+.steps b {
+	font-weight: 600;
+}
+.count {
+	margin-left: 0.2rem;
+	color: var(--dim);
+	font-weight: 400;
+}
+.people {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.people:not(:empty) {
+	border: 1px solid var(--border);
+	border-radius: 2px;
+}
+.people li {
+	display: flex;
+	align-items: center;
+	gap: 0.8rem;
+	padding: 0.5rem 0.7rem;
+}
+.people li + li {
+	border-top: 1px solid var(--border);
+}
+.who {
+	flex: 1;
+	min-width: 0;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+.who b {
+	display: block;
+	font-weight: 600;
+}
+.who span {
+	color: var(--dim);
+	font-size: 0.82rem;
+}
+/* Room for the longer question, so the row doesn't jump. */
+.people .btn {
+	min-width: 6.2rem;
+}

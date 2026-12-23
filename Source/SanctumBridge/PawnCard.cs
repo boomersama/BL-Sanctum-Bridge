@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json.Nodes;
 using RimWorld;
 using RimWorld.Planet;
 using UnityEngine;
@@ -15,31 +14,33 @@ namespace SanctumBridge
 	/// A pawn as a Sanctum card. What Sanctum has a field for goes there, everything else on the
 	/// Bio tab becomes a custom field. The description points at the fields ({{char::age}}), so
 	/// it follows along when one of them changes in Sanctum. It is read once, on the click.
+	/// <see cref="CardParts"/> makes what comes from here safe for a card.
 	/// </summary>
-	public class PawnCard
+	internal class PawnCard
 	{
-		private const int Format = 1;
 		private const int MaxKey = 32;
 		private const int MaxText = 20000;
 		private const int MaxLabel = 200;
-		internal const int MaxItems = 200;
 
 		private readonly Pawn pawn;
-		private readonly JsonObject card = new JsonObject();
-		private readonly JsonObject fields = new JsonObject();
-		private readonly JsonArray custom = new JsonArray();
 		private readonly Dictionary<string, string> labels = new Dictionary<string, string>();
 		private readonly StringBuilder description = new StringBuilder();
-		private readonly string source;
 
+		public CardParts Parts { get; } = new CardParts();
 		public string ShortName { get; }
-		public byte[] Image { get; set; }
+		public string Colony { get; }
+		/// <summary>
+		/// The same for this pawn in every save of this world, and nothing to anyone else: it is
+		/// how the bridge finds the card again.
+		/// </summary>
+		public string Source { get; }
 
 		public PawnCard(Pawn pawn)
 		{
 			this.pawn = pawn;
 			ShortName = Label(pawn.LabelShortCap);
-			source = SourceOf(pawn);
+			Colony = Label(Faction.OfPlayerSilentFail?.Name);
+			Source = SourceOf(pawn);
 
 			Part("name", Name);
 			Part("basics", Basics);
@@ -51,26 +52,13 @@ namespace SanctumBridge
 			Part("abilities", Abilities);
 			Part("genes", Genes);
 			Part("stats", Stats);
+			// Sanctum wants a name, whatever the player or a mod did to this one.
+			if (Parts.Name.Length == 0)
+				Parts.AddLabel("name", pawn.def.defName);
 
-			card["description"] = description.ToString().TrimEnd();
-			card["creator_notes"] = Notes();
-			card["tags"] = new JsonArray("RimWorld");
-			card["fields"] = fields;
-			card["custom_fields"] = custom;
-		}
-
-		public string ToJson(string existing)
-		{
-			JsonObject body = new JsonObject
-			{
-				["format"] = Format,
-				["source"] = source,
-				["existing"] = existing,
-				["card"] = card.DeepClone()
-			};
-			if (Image != null)
-				body["image"] = Convert.ToBase64String(Image);
-			return body.ToJsonString();
+			Parts.AddText("description", description.ToString());
+			Parts.AddText("creator_notes", Notes());
+			Parts.AddTags("RimWorld");
 		}
 
 		/// <summary>What Sanctum calls a part of the card ("custom.traits"), in the player's words.</summary>
@@ -90,14 +78,11 @@ namespace SanctumBridge
 		/// <summary>The game's text without color tags and other markup.</summary>
 		public static string Clean(string text) => Cut(text, MaxText);
 
-		/// <summary>The same for names and titles, which Sanctum keeps short.</summary>
+		/// <summary>The same for names and titles, which are kept short.</summary>
 		public static string Label(string text) => Cut(text, MaxLabel);
 
-		/// <summary>
-		/// The same for a name or label that goes right into one of the card's texts, where
-		/// {{...}} means something. Everything else is a field's value, which Sanctum takes as is.
-		/// </summary>
-		private static string NoBraces(string text) => Clean(text).Replace("{", "").Replace("}", "");
+		/// <summary>The same for a name or label that goes right into one of the card's texts.</summary>
+		private static string NoBraces(string text) => CardText.NoBraces(Clean(text));
 
 		private static string Cut(string text, int length)
 		{
@@ -107,10 +92,6 @@ namespace SanctumBridge
 			return text.Length <= length ? text : text.Substring(0, length - 3).TrimEnd() + "...";
 		}
 
-		/// <summary>
-		/// The same for this pawn in every save of this world, and nothing to anyone else: it is
-		/// how Sanctum finds the card again.
-		/// </summary>
 		private static string SourceOf(Pawn pawn)
 		{
 			WorldInfo world = Find.World.info;
@@ -134,50 +115,38 @@ namespace SanctumBridge
 			}
 		}
 
-		/// <summary>Adds a custom field, and returns the key it got.</summary>
-		private string Custom(string key, string title, string type, JsonNode value)
+		/// <summary>
+		/// A key that is still free, for a custom field with this title. Titles are also what the
+		/// player reads when a field keeps what was written in Sanctum.
+		/// </summary>
+		private string KeyFor(string key, string title)
 		{
 			key = FreeKey(key);
-			title = Label(title);
 			labels["custom." + key] = title;
-			custom.Add(new JsonObject { ["title"] = title, ["key"] = key, ["type"] = type, ["value"] = value });
 			return key;
 		}
 
 		/// <summary>A custom field with text, and its line in the description. Nothing when it's empty.</summary>
 		private void Text(string key, string value, bool describe = true)
 		{
-			value = Clean(value);
-			if (value.Length == 0)
-				return;
 			string title = Title(key);
-			key = Custom(key, title, "string", value);
-			if (describe)
+			key = KeyFor(key, title);
+			if (Parts.AddCustom(key, title, Clean(value)) && describe)
 				Line(title, Macro(key));
 		}
 
 		private void List(string key, IEnumerable<string> values, bool describe = true)
 		{
-			List<string> list = values.Select(Clean).Where(v => v.Length > 0).Distinct().Take(MaxItems).ToList();
-			if (list.Count == 0)
-				return;
-			JsonArray array = new JsonArray();
-			foreach (string v in list)
-				array.Add(v);
 			string title = Title(key);
-			key = Custom(key, title, "array", array);
-			if (describe)
+			key = KeyFor(key, title);
+			if (Parts.AddCustom(key, title, values.Select(Clean)) && describe)
 				Line(title, Macro(key));
 		}
 
 		/// <summary>One of Sanctum's own fields, and its line in the description.</summary>
 		private void Field(string key, string value, bool describe = true)
 		{
-			value = Clean(value);
-			if (value.Length == 0)
-				return;
-			fields[key] = value;
-			if (describe)
+			if (Parts.AddField(key, Clean(value)) && describe)
 				Line(Title(key), Macro(key));
 		}
 
@@ -226,12 +195,12 @@ namespace SanctumBridge
 			{
 				full = Label((name.First + " " + name.Last).Trim());
 				nick = Label(name.Nick);
-				fields["first_name"] = NoBraces(name.First);
-				fields["last_name"] = NoBraces(name.Last);
+				Field("first_name", NoBraces(name.First), describe: false);
+				Field("last_name", NoBraces(name.Last), describe: false);
 			}
-			card["name"] = full.Length > 0 ? full : ShortName;
-			if (nick.Length > 0 && nick != full)
-				card["nickname"] = nick;
+			Parts.AddLabel("name", full.Length > 0 ? full : ShortName);
+			if (nick != full)
+				Parts.AddLabel("nickname", nick);
 			Line(Title("name"), NoBraces(pawn.Name?.ToStringFull ?? ShortName));
 		}
 
@@ -246,12 +215,7 @@ namespace SanctumBridge
 				Find.ActiveLanguageWorker.OrdinalNumber(pawn.ageTracker.BirthDayOfSeasonZeroBased + 1),
 				pawn.ageTracker.BirthQuadrum.Label(), pawn.ageTracker.BirthYear), describe: false);
 			Field("sex", gender.GetLabel().CapitalizeFirst());
-			fields["pronouns"] = new JsonObject
-			{
-				["subjective"] = Clean(gender.GetPronoun()),
-				["objective"] = Clean(gender.GetObjective()),
-				["possessive"] = Clean(gender.GetPossessive())
-			};
+			Parts.AddPronouns(Clean(gender.GetPronoun()), Clean(gender.GetObjective()), Clean(gender.GetPossessive()));
 			string race = pawn.def.LabelCap;
 			if (ModsConfig.BiotechActive && pawn.genes != null)
 				race = "BLSanctumBridge.RaceXenotype".Translate(race, pawn.genes.XenotypeLabel);
@@ -287,8 +251,9 @@ namespace SanctumBridge
 			if (pawn.guest != null && !pawn.guest.Recruitable)
 			{
 				string title = Title("unwaveringly_loyal");
-				Custom("unwaveringly_loyal", title, "boolean", true);
-				Line(title, Macro("unwaveringly_loyal"));
+				string key = KeyFor("unwaveringly_loyal", title);
+				Parts.AddCustom(key, title, true);
+				Line(title, Macro(key));
 			}
 			StringBuilder quests = new StringBuilder();
 			QuestUtility.AppendInspectStringsFromQuestParts(quests, pawn);
@@ -318,7 +283,7 @@ namespace SanctumBridge
 			Text("traits", traits.Select(t => TraitLabel(t) + ": " + About(t.CurrentData.description)).ToLineList(),
 				describe: false);
 			if (traits.Count > 0)
-				card["personality"] = Macro("traits");
+				Parts.AddText("personality", Macro("traits"));
 			List("incapable_of", pawn.CombinedDisabledWorkTags.GetAllSelectedItems<WorkTags>()
 				.Where(t => t != WorkTags.None).Select(t => t.LabelTranslated().CapitalizeFirst()));
 		}
@@ -334,15 +299,16 @@ namespace SanctumBridge
 				return;
 			List<string> levels = new List<string>();
 			List<string> passions = new List<string>();
-			JsonArray likes = new JsonArray();
+			List<string> likes = new List<string>();
 			foreach (SkillRecord skill in pawn.skills.skills
 				.OrderByDescending(s => s.def.listOrder))
 			{
 				if (skill.TotallyDisabled)
 					continue;
 				string label = Clean(skill.def.skillLabel.CapitalizeFirst());
-				string key = KeyOf(skill.def.defName, "_skill");
-				key = Custom(key, "BLSanctumBridge.SkillTitle".Translate(label), "float", skill.GetLevel());
+				string title = "BLSanctumBridge.SkillTitle".Translate(label);
+				string key = KeyFor(KeyOf(skill.def.defName, "_skill"), title);
+				Parts.AddCustom(key, title, skill.GetLevel());
 				levels.Add(NoBraces(label) + " " + Macro(key));
 				if (skill.passion == Passion.None)
 					continue;
@@ -360,7 +326,7 @@ namespace SanctumBridge
 				if (color.Length > 0)
 					likes.Add("BLSanctumBridge.LikesColor".Translate(color).ToString());
 			}
-			fields["likes"] = likes;
+			Parts.AddField("likes", likes);
 		}
 
 		private void Abilities()
@@ -384,17 +350,18 @@ namespace SanctumBridge
 
 		private void Stats()
 		{
-			foreach ((string heading, string defName, JsonObject values) in PawnStats.Read(pawn))
-				Custom(KeyOf("stats_" + defName.Replace("Pawn", "")), "BLSanctumBridge.StatsTitle".Translate(heading),
-					"object", values);
+			foreach ((string heading, string defName, List<KeyValuePair<string, string>> values) in PawnStats.Read(pawn))
+			{
+				string title = "BLSanctumBridge.StatsTitle".Translate(heading);
+				Parts.AddCustom(KeyFor(KeyOf("stats_" + defName.Replace("Pawn", "")), title), title, values);
+			}
 		}
 
 		private string Notes()
 		{
-			string colony = Faction.OfPlayerSilentFail?.Name ?? "";
 			Vector2 at = pawn.Tile.Valid ? Find.WorldGrid.LongLatOf(pawn.Tile) : Vector2.zero;
 			string date = GenDate.DateFullStringAt(GenTicks.TicksAbs, at);
-			return NoBraces("BLSanctumBridge.Notes".Translate(colony, date));
+			return NoBraces("BLSanctumBridge.Notes".Translate(Colony, date));
 		}
 	}
 }

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="stylesheet" href="/ext-ui.css" />
+		<link rel="stylesheet" href="style.css" />
+	</head>
+	<body>
+		<main class="settings">
+			<section>
+				<h2>Send someone from RimWorld</h2>
+				<ol class="steps">
+					<li>
+						Run RimWorld on the computer Sanctum runs on, with the <b>[BL] Sanctum Bridge</b> mod.
+					</li>
+					<li>Open a person's <b>Bio</b> tab and click the card button at the top right.</li>
+					<li>
+						Send them again to bring their card up to date. What you changed or deleted in Sanctum
+						stays that way.
+					</li>
+				</ol>
+				<p id="port" class="hint" hidden></p>
+			</section>
+
+			<section>
+				<h2>Sent so far <span id="count" class="count"></span></h2>
+				<p id="empty" class="hint" hidden>Nobody yet. They show up here once you send them.</p>
+				<p id="about" class="hint small" hidden>
+					Unlink someone to get a new card the next time you send them. The card they have now
+					stays in your gallery.
+				</p>
+				<ul id="people" class="people"></ul>
+				<p id="status" class="status" role="status" aria-live="polite"></p>
+			</section>
+		</main>
+		<script type="module" src="page.js"></script>
+	</body>
+</html>
