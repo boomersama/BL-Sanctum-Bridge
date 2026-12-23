@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Tests for the parts that know nothing of the game: dotnet test Source/SanctumBridge.Tests -->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<LangVersion>latest</LangVersion>
+		<Nullable>disable</Nullable>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\SanctumBridge\Bridge.cs;..\SanctumBridge\CardHistory.cs;..\SanctumBridge\CardParts.cs;..\SanctumBridge\CardText.cs;..\SanctumBridge\SanctumClient.cs" LinkBase="Mod" />
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.*" />
+		<PackageReference Include="xunit" Version="2.9.*" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="3.*" PrivateAssets="all" />
+	</ItemGroup>
+</Project>

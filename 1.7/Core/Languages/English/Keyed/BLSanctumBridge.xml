@@ -5,6 +5,7 @@
 	<BLSanctumBridge.Sent>{0} was sent to Sanctum.</BLSanctumBridge.Sent>
 	<BLSanctumBridge.Updated>Updated {0}'s card in Sanctum.</BLSanctumBridge.Updated>
 	<BLSanctumBridge.Kept>Kept your own changes to: {0}.</BLSanctumBridge.Kept>
+	<BLSanctumBridge.Incomplete>Some details could not be read. The log says which.</BLSanctumBridge.Incomplete>
 	<BLSanctumBridge.NotSent>Could not send {0} to Sanctum. {1}</BLSanctumBridge.NotSent>
 	<BLSanctumBridge.Failed>Could not send this person to Sanctum. The log has the details.</BLSanctumBridge.Failed>
 	<BLSanctumBridge.Exists>{0} already has a card in Sanctum.</BLSanctumBridge.Exists>
@@ -13,26 +14,24 @@
 	<BLSanctumBridge.UpdateCard>Update card</BLSanctumBridge.UpdateCard>
 	<BLSanctumBridge.NewCard>Make a new card</BLSanctumBridge.NewCard>
 
-	<!-- What can go wrong -->
-	<BLSanctumBridge.Problem.Off>The Sanctum Bridge is off. In Sanctum, turn it on under Settings &gt; Sanctum Bridge.</BLSanctumBridge.Problem.Off>
-	<BLSanctumBridge.Problem.Key>Sanctum did not accept the key. Make a new one in Sanctum under Settings &gt; Sanctum Bridge.</BLSanctumBridge.Problem.Key>
+	<!-- What can go wrong. {0}: the port, or what Sanctum said -->
+	<BLSanctumBridge.Problem.NoPlugin>Sanctum doesn't have the Sanctum Bridge plugin yet. Install it in Sanctum, under Plugins.</BLSanctumBridge.Problem.NoPlugin>
+	<BLSanctumBridge.Problem.PluginOff>The Sanctum Bridge plugin is off. Turn it on in Sanctum, under Plugins.</BLSanctumBridge.Problem.PluginOff>
 	<BLSanctumBridge.Problem.Timeout>Sanctum took too long to answer.</BLSanctumBridge.Problem.Timeout>
 	<BLSanctumBridge.Problem.Unreachable>Nothing answers on port {0}. Is Sanctum running on this computer?</BLSanctumBridge.Problem.Unreachable>
-	<BLSanctumBridge.Problem.NoBridge>What answers on port {0} has no Sanctum Bridge. Check the port, or update Sanctum.</BLSanctumBridge.Problem.NoBridge>
+	<BLSanctumBridge.Problem.NotSanctum>What answers on port {0} is not Sanctum, or is an old version of it. Check the port in the mod settings.</BLSanctumBridge.Problem.NotSanctum>
 	<BLSanctumBridge.Problem.Refused>Sanctum said: {0}</BLSanctumBridge.Problem.Refused>
 
 	<!-- Mod settings -->
-	<BLSanctumBridge.Settings.Intro>Sends people to Sanctum as character cards, with the button at the top right of their Bio tab.\n\nTo connect, open Settings &gt; Sanctum Bridge in Sanctum on this computer, turn it on, copy the key and paste it here.</BLSanctumBridge.Settings.Intro>
-	<BLSanctumBridge.Settings.PasteKey>Key</BLSanctumBridge.Settings.PasteKey>
-	<BLSanctumBridge.Settings.NotAKey>That is not a Sanctum Bridge key. It starts with sbk_.</BLSanctumBridge.Settings.NotAKey>
-	<BLSanctumBridge.Settings.KeySaved>Key saved</BLSanctumBridge.Settings.KeySaved>
-	<BLSanctumBridge.Settings.KeyNotSaved>Could not save the key. The log has the details.</BLSanctumBridge.Settings.KeyNotSaved>
-	<BLSanctumBridge.Settings.KeyNotDeleted>Could not delete the key file. The log has the details.</BLSanctumBridge.Settings.KeyNotDeleted>
-	<BLSanctumBridge.Settings.ForgetKey>Forget key</BLSanctumBridge.Settings.ForgetKey>
+	<BLSanctumBridge.Settings.Intro>Sends people to Sanctum as character cards, with the button at the top right of their Bio tab.\n\nSanctum needs the Sanctum Bridge plugin for this. In Sanctum on this computer, open Plugins, paste the plugin's address, choose Install from git and turn the plugin on.</BLSanctumBridge.Settings.Intro>
+	<BLSanctumBridge.Settings.Plugin>Plugin for Sanctum</BLSanctumBridge.Settings.Plugin>
+	<BLSanctumBridge.Settings.CopyAddress>Copy its address</BLSanctumBridge.Settings.CopyAddress>
+	<BLSanctumBridge.Settings.Copied>Copied {0}</BLSanctumBridge.Settings.Copied>
 	<BLSanctumBridge.Settings.Port>Sanctum's port</BLSanctumBridge.Settings.Port>
 	<BLSanctumBridge.Settings.Test>Test connection</BLSanctumBridge.Settings.Test>
 	<BLSanctumBridge.Settings.Testing>Connecting...</BLSanctumBridge.Settings.Testing>
-	<BLSanctumBridge.Settings.Connected>Connected to Sanctum.</BLSanctumBridge.Settings.Connected>
+	<BLSanctumBridge.Settings.Connected>Connected to Sanctum. The plugin is on.</BLSanctumBridge.Settings.Connected>
+	<BLSanctumBridge.Settings.TestFailed>The test failed. The log has the details.</BLSanctumBridge.Settings.TestFailed>
 
 	<!-- The card. {0}: a label, {1}: what it says -->
 	<BLSanctumBridge.Line>{0}: {1}</BLSanctumBridge.Line>

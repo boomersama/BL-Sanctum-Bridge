@@ -1,6 +1,6 @@
 # [BL] Sanctum Bridge
 
-A RimWorld 1.7 mod that sends your pawns to Sanctum as character cards.
+Sends your RimWorld pawns to Sanctum as character cards. This repository holds both halves: a mod for RimWorld 1.7, and a plugin for Sanctum. Sanctum itself doesn't include either.
 
 Open a pawn's **Bio** tab and click the card button at the top right, next to Banish. Sanctum gets:
 
@@ -12,20 +12,28 @@ Open a pawn's **Bio** tab and click the card button at the top right, next to Ba
 
 What Sanctum has a field for goes there. Everything else becomes a custom field, so you can use it in a card with a macro such as `{{char::shooting_skill}}` or `{{char::stats_combat}}`.
 
-Send the same pawn again to update its card. Anything you changed in Sanctum stays as you wrote it, and the game tells you what it left alone.
+Send the same pawn again to update its card. Anything you changed or deleted in Sanctum stays that way, and the game tells you what it left alone. When a pawn no longer has something, such as a title, that custom field stays on the card and is empty.
 
 ## Setup
 
-1. In Sanctum, open **Settings > Sanctum Bridge**, choose **Turn on** and copy the key.
-2. In RimWorld, open **Options > Mod settings > [BL] Sanctum Bridge** and paste it. The mod tests the connection right away.
+1. In Sanctum, open **Plugins**, paste `https://github.com/boomersama/BL-Sanctum-Bridge`, choose **Install from git** and turn on **Sanctum Bridge**.
+2. Get the mod: choose **Code > Download ZIP** on this page and put the `BL-Sanctum-Bridge-main` folder from it in RimWorld's `Mods` folder, or clone this repository there. `About` has to be directly inside that folder. To update the mod, replace the folder, or use `git pull`. The plugin has its own **Update** button in Sanctum.
+3. In RimWorld, turn on **[BL] Sanctum Bridge** and [Harmony](https://steamcommunity.com/workshop/filedetails/?id=2009463077). If Sanctum doesn't use its usual port (3033), change it in **Options > Mod settings > [BL] Sanctum Bridge**. **Test connection** there tells you if everything is in place.
 
-Sanctum and RimWorld have to run on the same computer. The mod needs [Harmony](https://steamcommunity.com/workshop/filedetails/?id=2009463077).
+Sanctum and RimWorld have to run on the same computer.
 
-## Privacy
+The plugin's page in Sanctum lists who you sent. **Unlink** someone there to get a new card the next time you send them.
 
-- The mod only talks to `127.0.0.1`, uses no proxy and follows no redirects. It sends something only when you click the button, and to test the connection when you paste the key or press **Test connection**.
-- The key is kept in `SanctumBridge.key` in RimWorld's data folder, apart from your mod settings. It is never written to the log.
-- A pawn is recognized by a hash. World seeds and save names are not sent. The colony's name and the in-game date are, in the card's notes.
+If **Characters** is already open in Sanctum, reload it to see new and updated cards. Also reload a card that's open in the editor before you save it. Otherwise the editor puts the old values back, until the next update from the game.
+
+## Privacy and security
+
+- The mod only talks to `127.0.0.1`, uses no proxy and follows no redirects. It sends something only when you click the button, and to test the connection when you press **Test connection**.
+- The mod uses the same local address as Sanctum's own pages, which Sanctum opens to programs on your computer. There is no extra way in, and nothing changes for other devices and websites.
+- Turn the plugin off, and the mod sends nothing.
+- The plugin asks for no permissions. It keeps a list of who was sent (name, colony, time and card) and hashes of what was sent for each part of their card, to tell your edits from the game's. The card itself has the number of its last update.
+- Text from the game can't run as a macro or a template in Sanctum. It shows as it is written.
+- A pawn is recognized by a hash. World seeds and save names are not sent. The colony's name and the in-game date are.
 
 ## Performance
 
@@ -39,4 +47,10 @@ Needs the .NET 10 SDK. The game's signatures come from NuGet, so you can build w
 dotnet build -c Release Source/SanctumBridge
 ```
 
-The result goes to `1.7/Core/Assemblies`.
+The result goes to `1.7/Core/Assemblies`. These test everything that doesn't need the game:
+
+```sh
+dotnet test Source/SanctumBridge.Tests
+```
+
+`manifest.json` and `Plugin/` are the plugin for Sanctum. The rest is the mod.
