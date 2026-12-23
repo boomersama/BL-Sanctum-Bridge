@@ -5,7 +5,7 @@ A RimWorld 1.7 mod that sends your pawns to Sanctum as character cards.
 Open a pawn's **Bio** tab and click the card button at the top right, next to Banish. Sanctum gets:
 
 - a portrait of the pawn as the game draws it, on a clear background
-- name, age, sex, xenotype, looks and what they wear
+- name, age, sex, kind, xenotype, looks and what they wear
 - backstories, traits, skills and passions, and what they are incapable of
 - faction, ideoligion and role, royal titles, abilities, genes and favorite color
 - the numbers from the info card's Stats tab
@@ -23,7 +23,7 @@ Sanctum and RimWorld have to run on the same computer. The mod needs [Harmony](h
 
 ## Privacy
 
-- The mod only talks to `127.0.0.1`, uses no proxy and follows no redirects. It sends something only when you click the button or test the connection.
+- The mod only talks to `127.0.0.1`, uses no proxy and follows no redirects. It sends something only when you click the button, and to test the connection when you paste the key or press **Test connection**.
 - The key is kept in `SanctumBridge.key` in RimWorld's data folder, apart from your mod settings. It is never written to the log.
 - A pawn is recognized by a hash. World seeds and save names are not sent. The colony's name and the in-game date are, in the card's notes.
 

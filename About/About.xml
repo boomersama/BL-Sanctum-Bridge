@@ -9,7 +9,7 @@ Open a pawn's Bio tab and click the card button at the top right. Sanctum gets t
 
 Setup: in Sanctum, open Settings > Sanctum Bridge, turn it on and copy the key. In RimWorld, open Options > Mod settings > [BL] Sanctum Bridge and paste it.
 
-The mod only talks to Sanctum on this computer, and only when you click the button.</description>
+The mod only talks to this computer (127.0.0.1): when you click the button, and to test the connection when you paste the key or press Test connection.</description>
 	<supportedVersions>
 		<li>1.7</li>
 	</supportedVersions>

@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using HarmonyLib;
+using RimWorld;
 using UnityEngine;
 using Verse;
 
@@ -32,6 +33,8 @@ namespace SanctumBridge
 		private string status;
 		private Color statusColor;
 		private bool testing;
+		/// <summary>Goes up when a running test's answer is no longer of use.</summary>
+		private int tests;
 
 		public SanctumBridgeMod(ModContentPack content) : base(content)
 		{
@@ -41,6 +44,13 @@ namespace SanctumBridge
 		}
 
 		public override string SettingsCategory() => "[BL] Sanctum Bridge";
+
+		/// <summary>The page closed: what the last test said may no longer be true next time.</summary>
+		public override void WriteSettings()
+		{
+			base.WriteSettings();
+			ClearStatus();
+		}
 
 		public override void DoSettingsWindowContents(Rect inRect)
 		{
@@ -52,24 +62,24 @@ namespace SanctumBridge
 
 			if (BridgeKey.Saved)
 			{
-				if (list.ButtonTextLabeled("BLSanctumBridge.Settings.KeySaved".Translate(),
+				if (Widgets.ButtonText(Row(list, "BLSanctumBridge.Settings.KeySaved".Translate()),
 					"BLSanctumBridge.Settings.ForgetKey".Translate()))
 				{
-					BridgeKey.Forget();
-					status = null;
+					ClearStatus();
+					if (!BridgeKey.Forget())
+						Messages.Message("BLSanctumBridge.Settings.KeyNotDeleted".Translate(), MessageTypeDefOf.RejectInput, false);
 				}
 			}
 			else
 			{
 				KeyBox(list);
 			}
-			list.Gap();
 
 			int before = Settings.port;
-			list.TextFieldNumericLabeled("BLSanctumBridge.Settings.Port".Translate() + " ", ref Settings.port,
+			Widgets.TextFieldNumeric(Row(list, "BLSanctumBridge.Settings.Port".Translate()), ref Settings.port,
 				ref portBuffer, 1f, 65535f);
 			if (Settings.port != before)
-				status = null;
+				ClearStatus();
 			list.Gap();
 
 			if (BridgeKey.Saved)
@@ -86,10 +96,21 @@ namespace SanctumBridge
 			list.End();
 		}
 
+		/// <summary>A line with a label, and room for a control on the right.</summary>
+		private static Rect Row(Listing_Standard list, string label)
+		{
+			Rect row = list.GetRect(30f);
+			list.Gap(6f);
+			Text.Anchor = TextAnchor.MiddleLeft;
+			Widgets.Label(row.LeftPart(0.4f), label);
+			Text.Anchor = TextAnchor.UpperLeft;
+			return row.RightPart(0.6f);
+		}
+
 		/// <summary>Saves the key as soon as a whole one is pasted, and never shows it again.</summary>
 		private void KeyBox(Listing_Standard list)
 		{
-			typed = list.TextEntryLabeled("BLSanctumBridge.Settings.PasteKey".Translate() + " ", typed) ?? "";
+			typed = Widgets.TextField(Row(list, "BLSanctumBridge.Settings.PasteKey".Translate()), typed) ?? "";
 			if (typed.Length == 0)
 				return;
 			if (!BridgeKey.LooksRight(typed))
@@ -109,26 +130,32 @@ namespace SanctumBridge
 			{
 				typed = "";
 				Log.Error("[BL] Sanctum Bridge: could not save the key: " + e.Message);
-				Messages.Message("BLSanctumBridge.Settings.KeyNotSaved".Translate(), RimWorld.MessageTypeDefOf.RejectInput, false);
+				Messages.Message("BLSanctumBridge.Settings.KeyNotSaved".Translate(), MessageTypeDefOf.RejectInput, false);
 			}
 		}
 
 		private async Task Test()
 		{
+			ClearStatus();
+			int mine = tests;
 			testing = true;
 			Show("BLSanctumBridge.Settings.Testing".Translate(), Color.gray);
-			try
-			{
-				BridgeAnswer answer = await BridgeClient.Test();
-				if (answer.Ok)
-					Show("BLSanctumBridge.Settings.Connected".Translate(), ColorLibrary.Green);
-				else
-					Show(answer.Problem(), ColorLibrary.RedReadable);
-			}
-			finally
-			{
-				testing = false;
-			}
+			BridgeAnswer answer = await BridgeClient.Test();
+			// The key or the port changed, or the page was closed: this says nothing about now.
+			if (mine != tests)
+				return;
+			testing = false;
+			if (answer.Ok)
+				Show("BLSanctumBridge.Settings.Connected".Translate(), ColorLibrary.Green);
+			else
+				Show(answer.Problem(), ColorLibrary.RedReadable);
+		}
+
+		private void ClearStatus()
+		{
+			tests++;
+			testing = false;
+			status = null;
 		}
 
 		private void Show(string text, Color color)

@@ -2,13 +2,14 @@
 <LanguageData>
 	<!-- The button and what it says -->
 	<BLSanctumBridge.SendTip>Send this person to Sanctum as a character card.</BLSanctumBridge.SendTip>
-	<BLSanctumBridge.NeedsKey>Paste your Sanctum Bridge key first.</BLSanctumBridge.NeedsKey>
 	<BLSanctumBridge.Sent>{0} was sent to Sanctum.</BLSanctumBridge.Sent>
 	<BLSanctumBridge.Updated>Updated {0}'s card in Sanctum.</BLSanctumBridge.Updated>
 	<BLSanctumBridge.Kept>Kept your own changes to: {0}.</BLSanctumBridge.Kept>
 	<BLSanctumBridge.NotSent>Could not send {0} to Sanctum. {1}</BLSanctumBridge.NotSent>
 	<BLSanctumBridge.Failed>Could not send this person to Sanctum. The log has the details.</BLSanctumBridge.Failed>
-	<BLSanctumBridge.Exists>{0} already has a card in Sanctum, named {1}.\n\nUpdating it brings in the current portrait, bio and stats. Anything you changed or wrote in Sanctum stays.</BLSanctumBridge.Exists>
+	<BLSanctumBridge.Exists>{0} already has a card in Sanctum.</BLSanctumBridge.Exists>
+	<BLSanctumBridge.ExistsNamed>{0} already has a card in Sanctum, named {1}.</BLSanctumBridge.ExistsNamed>
+	<BLSanctumBridge.ExistsUpdate>Updating it brings in the current portrait, bio and stats. Anything you changed or wrote in Sanctum stays.</BLSanctumBridge.ExistsUpdate>
 	<BLSanctumBridge.UpdateCard>Update card</BLSanctumBridge.UpdateCard>
 	<BLSanctumBridge.NewCard>Make a new card</BLSanctumBridge.NewCard>
 
@@ -26,6 +27,7 @@
 	<BLSanctumBridge.Settings.NotAKey>That is not a Sanctum Bridge key. It starts with sbk_.</BLSanctumBridge.Settings.NotAKey>
 	<BLSanctumBridge.Settings.KeySaved>Key saved</BLSanctumBridge.Settings.KeySaved>
 	<BLSanctumBridge.Settings.KeyNotSaved>Could not save the key. The log has the details.</BLSanctumBridge.Settings.KeyNotSaved>
+	<BLSanctumBridge.Settings.KeyNotDeleted>Could not delete the key file. The log has the details.</BLSanctumBridge.Settings.KeyNotDeleted>
 	<BLSanctumBridge.Settings.ForgetKey>Forget key</BLSanctumBridge.Settings.ForgetKey>
 	<BLSanctumBridge.Settings.Port>Sanctum's port</BLSanctumBridge.Settings.Port>
 	<BLSanctumBridge.Settings.Test>Test connection</BLSanctumBridge.Settings.Test>
@@ -52,11 +54,12 @@
 	<BLSanctumBridge.Field.sex>Sex</BLSanctumBridge.Field.sex>
 	<BLSanctumBridge.Field.race>Race</BLSanctumBridge.Field.race>
 	<BLSanctumBridge.Field.colony_title>Title</BLSanctumBridge.Field.colony_title>
+	<BLSanctumBridge.Field.kind>Kind</BLSanctumBridge.Field.kind>
 	<BLSanctumBridge.Field.faction>Faction</BLSanctumBridge.Field.faction>
 	<BLSanctumBridge.Field.other_factions>Other factions</BLSanctumBridge.Field.other_factions>
 	<BLSanctumBridge.Field.ideoligion>Ideoligion</BLSanctumBridge.Field.ideoligion>
-	<BLSanctumBridge.Field.ideoligion_role>Role</BLSanctumBridge.Field.ideoligion_role>
-	<BLSanctumBridge.Field.ideoligion_certainty>Certainty</BLSanctumBridge.Field.ideoligion_certainty>
+	<BLSanctumBridge.Field.ideoligion_role>Ideoligion role</BLSanctumBridge.Field.ideoligion_role>
+	<BLSanctumBridge.Field.ideoligion_certainty>Ideoligion certainty</BLSanctumBridge.Field.ideoligion_certainty>
 	<BLSanctumBridge.Field.royal_titles>Royal titles</BLSanctumBridge.Field.royal_titles>
 	<BLSanctumBridge.Field.unwaveringly_loyal>Unwaveringly loyal</BLSanctumBridge.Field.unwaveringly_loyal>
 	<BLSanctumBridge.Field.quests>Quests</BLSanctumBridge.Field.quests>
@@ -73,14 +76,24 @@
 	<BLSanctumBridge.Field.genes>Genes</BLSanctumBridge.Field.genes>
 
 	<!-- Names of other parts of the card, for "Kept your own changes to" -->
-	<BLSanctumBridge.Part.picture>portrait</BLSanctumBridge.Part.picture>
-	<BLSanctumBridge.Part.creator_notes>creator notes</BLSanctumBridge.Part.creator_notes>
+	<BLSanctumBridge.Part.picture>Portrait</BLSanctumBridge.Part.picture>
+	<BLSanctumBridge.Part.name>Name</BLSanctumBridge.Part.name>
+	<BLSanctumBridge.Part.nickname>Nickname</BLSanctumBridge.Part.nickname>
+	<BLSanctumBridge.Part.description>Description</BLSanctumBridge.Part.description>
+	<BLSanctumBridge.Part.personality>Personality</BLSanctumBridge.Part.personality>
+	<BLSanctumBridge.Part.creator_notes>Creator notes</BLSanctumBridge.Part.creator_notes>
+	<BLSanctumBridge.Part.tags>Tags</BLSanctumBridge.Part.tags>
+	<BLSanctumBridge.Field.first_name>First name</BLSanctumBridge.Field.first_name>
+	<BLSanctumBridge.Field.last_name>Last name</BLSanctumBridge.Field.last_name>
+	<BLSanctumBridge.Field.pronouns>Pronouns</BLSanctumBridge.Field.pronouns>
+	<BLSanctumBridge.Field.temperament>Temperament</BLSanctumBridge.Field.temperament>
+	<BLSanctumBridge.Field.likes>Likes</BLSanctumBridge.Field.likes>
 
 	<!-- Looks -->
 	<BLSanctumBridge.Looks.Build>Build: {0}</BLSanctumBridge.Looks.Build>
 	<BLSanctumBridge.Looks.Skin>Skin: {0}</BLSanctumBridge.Looks.Skin>
-	<BLSanctumBridge.Looks.Hair>Hair: {0}, {1}</BLSanctumBridge.Looks.Hair>
-	<BLSanctumBridge.Looks.HairOnly>Hair: {0}</BLSanctumBridge.Looks.HairOnly>
+	<BLSanctumBridge.Looks.Hair>Hair: {0}, {1} style</BLSanctumBridge.Looks.Hair>
+	<BLSanctumBridge.Looks.NoHair>Hair: {0}</BLSanctumBridge.Looks.NoHair>
 	<BLSanctumBridge.Looks.Beard>Beard: {0}</BLSanctumBridge.Looks.Beard>
 	<BLSanctumBridge.Looks.Tattoos>Tattoos: {0}</BLSanctumBridge.Looks.Tattoos>
 	<BLSanctumBridge.Looks.Wearing>Wearing: {0}</BLSanctumBridge.Looks.Wearing>
@@ -91,34 +104,28 @@
 	<BLSanctumBridge.Build.Hulk>hulking</BLSanctumBridge.Build.Hulk>
 	<BLSanctumBridge.Build.Child>child</BLSanctumBridge.Build.Child>
 	<BLSanctumBridge.Build.Baby>baby</BLSanctumBridge.Build.Baby>
-	<BLSanctumBridge.HairColor.Black>black</BLSanctumBridge.HairColor.Black>
-	<BLSanctumBridge.HairColor.DarkBrown>dark brown</BLSanctumBridge.HairColor.DarkBrown>
-	<BLSanctumBridge.HairColor.Brown>brown</BLSanctumBridge.HairColor.Brown>
-	<BLSanctumBridge.HairColor.LightBrown>light brown</BLSanctumBridge.HairColor.LightBrown>
-	<BLSanctumBridge.HairColor.Blond>blond</BLSanctumBridge.HairColor.Blond>
-	<BLSanctumBridge.HairColor.Auburn>auburn</BLSanctumBridge.HairColor.Auburn>
-	<BLSanctumBridge.HairColor.Ginger>ginger</BLSanctumBridge.HairColor.Ginger>
-	<BLSanctumBridge.HairColor.Gray>gray</BLSanctumBridge.HairColor.Gray>
-	<BLSanctumBridge.HairColor.White>white</BLSanctumBridge.HairColor.White>
-	<BLSanctumBridge.HairColor.Red>red</BLSanctumBridge.HairColor.Red>
-	<BLSanctumBridge.HairColor.Pink>pink</BLSanctumBridge.HairColor.Pink>
-	<BLSanctumBridge.HairColor.Purple>purple</BLSanctumBridge.HairColor.Purple>
-	<BLSanctumBridge.HairColor.Blue>blue</BLSanctumBridge.HairColor.Blue>
-	<BLSanctumBridge.HairColor.Green>green</BLSanctumBridge.HairColor.Green>
-	<BLSanctumBridge.SkinColor.Pale>pale</BLSanctumBridge.SkinColor.Pale>
-	<BLSanctumBridge.SkinColor.Fair>fair</BLSanctumBridge.SkinColor.Fair>
-	<BLSanctumBridge.SkinColor.Light>light</BLSanctumBridge.SkinColor.Light>
-	<BLSanctumBridge.SkinColor.Tan>tan</BLSanctumBridge.SkinColor.Tan>
-	<BLSanctumBridge.SkinColor.Brown>brown</BLSanctumBridge.SkinColor.Brown>
-	<BLSanctumBridge.SkinColor.DarkBrown>dark brown</BLSanctumBridge.SkinColor.DarkBrown>
-	<BLSanctumBridge.SkinColor.Gray>gray</BLSanctumBridge.SkinColor.Gray>
-	<BLSanctumBridge.SkinColor.White>white</BLSanctumBridge.SkinColor.White>
-	<BLSanctumBridge.SkinColor.Black>black</BLSanctumBridge.SkinColor.Black>
-	<BLSanctumBridge.SkinColor.Red>red</BLSanctumBridge.SkinColor.Red>
-	<BLSanctumBridge.SkinColor.Orange>orange</BLSanctumBridge.SkinColor.Orange>
-	<BLSanctumBridge.SkinColor.Yellow>yellow</BLSanctumBridge.SkinColor.Yellow>
-	<BLSanctumBridge.SkinColor.Green>green</BLSanctumBridge.SkinColor.Green>
-	<BLSanctumBridge.SkinColor.Blue>blue</BLSanctumBridge.SkinColor.Blue>
-	<BLSanctumBridge.SkinColor.Purple>purple</BLSanctumBridge.SkinColor.Purple>
-	<BLSanctumBridge.SkinColor.Pink>pink</BLSanctumBridge.SkinColor.Pink>
+	<BLSanctumBridge.Color.Black>black</BLSanctumBridge.Color.Black>
+	<BLSanctumBridge.Color.DarkGray>dark gray</BLSanctumBridge.Color.DarkGray>
+	<BLSanctumBridge.Color.Gray>gray</BLSanctumBridge.Color.Gray>
+	<BLSanctumBridge.Color.LightGray>light gray</BLSanctumBridge.Color.LightGray>
+	<BLSanctumBridge.Color.White>white</BLSanctumBridge.Color.White>
+	<BLSanctumBridge.Color.Pale>pale</BLSanctumBridge.Color.Pale>
+	<BLSanctumBridge.Color.Fair>fair</BLSanctumBridge.Color.Fair>
+	<BLSanctumBridge.Color.Light>light</BLSanctumBridge.Color.Light>
+	<BLSanctumBridge.Color.Tan>tan</BLSanctumBridge.Color.Tan>
+	<BLSanctumBridge.Color.LightBrown>light brown</BLSanctumBridge.Color.LightBrown>
+	<BLSanctumBridge.Color.Brown>brown</BLSanctumBridge.Color.Brown>
+	<BLSanctumBridge.Color.DarkBrown>dark brown</BLSanctumBridge.Color.DarkBrown>
+	<BLSanctumBridge.Color.Blond>blond</BLSanctumBridge.Color.Blond>
+	<BLSanctumBridge.Color.Ginger>ginger</BLSanctumBridge.Color.Ginger>
+	<BLSanctumBridge.Color.Auburn>auburn</BLSanctumBridge.Color.Auburn>
+	<BLSanctumBridge.Color.Red>red</BLSanctumBridge.Color.Red>
+	<BLSanctumBridge.Color.DarkRed>dark red</BLSanctumBridge.Color.DarkRed>
+	<BLSanctumBridge.Color.Orange>orange</BLSanctumBridge.Color.Orange>
+	<BLSanctumBridge.Color.Yellow>yellow</BLSanctumBridge.Color.Yellow>
+	<BLSanctumBridge.Color.Green>green</BLSanctumBridge.Color.Green>
+	<BLSanctumBridge.Color.Teal>teal</BLSanctumBridge.Color.Teal>
+	<BLSanctumBridge.Color.Blue>blue</BLSanctumBridge.Color.Blue>
+	<BLSanctumBridge.Color.Purple>purple</BLSanctumBridge.Color.Purple>
+	<BLSanctumBridge.Color.Pink>pink</BLSanctumBridge.Color.Pink>
 </LanguageData>

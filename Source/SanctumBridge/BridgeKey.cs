@@ -7,9 +7,10 @@ using Verse;
 namespace SanctumBridge
 {
 	/// <summary>
-	/// The key Sanctum gave out. It has a file of its own that only this user can read, outside
-	/// the Config folder, so it doesn't go along when someone shares their mod settings. It is
-	/// never written to the log.
+	/// The key Sanctum gave out. It has a file of its own, outside the Config folder, so it
+	/// doesn't go along when someone shares their mod settings. On Linux and macOS only this
+	/// user can read it; on Windows it is as private as the game's data folder. It is never
+	/// written to the log.
 	/// </summary>
 	public static class BridgeKey
 	{
@@ -69,17 +70,24 @@ namespace SanctumBridge
 			loaded = true;
 		}
 
-		public static void Forget()
+		/// <summary>False when the file can't be deleted. The key is then still there, and says so.</summary>
+		public static bool Forget()
 		{
-			key = null;
-			loaded = true;
 			try
 			{
-				File.Delete(FilePath);
+				if (File.Exists(FilePath))
+				{
+					File.SetAttributes(FilePath, FileAttributes.Normal);
+					File.Delete(FilePath);
+				}
+				key = null;
+				loaded = true;
+				return true;
 			}
 			catch (Exception e)
 			{
 				Log.Error("[BL] Sanctum Bridge: could not delete the key file: " + e.Message);
+				return false;
 			}
 		}
 	}

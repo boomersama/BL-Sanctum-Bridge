@@ -22,7 +22,7 @@ namespace SanctumBridge
 		private const int MaxKey = 32;
 		private const int MaxText = 20000;
 		private const int MaxLabel = 200;
-		private const int MaxItems = 200;
+		internal const int MaxItems = 200;
 
 		private readonly Pawn pawn;
 		private readonly JsonObject card = new JsonObject();
@@ -80,14 +80,24 @@ namespace SanctumBridge
 				return label;
 			string key = part.StartsWith("field.") ? "BLSanctumBridge.Field." + part.Substring(6)
 				: "BLSanctumBridge.Part." + part;
-			return key.CanTranslate() ? key.Translate().ToString() : part.Split('.').Last().Replace('_', ' ');
+			return HasText(key) ? key.Translate().ToString() : part.Split('.').Last().Replace('_', ' ');
 		}
+
+		/// <summary>CanTranslate only knows the chosen language; Translate also falls back to English.</summary>
+		internal static bool HasText(string key) =>
+			key.CanTranslate() || LanguageDatabase.defaultLanguage.HaveTextForKey(key);
 
 		/// <summary>The game's text without color tags and other markup.</summary>
 		public static string Clean(string text) => Cut(text, MaxText);
 
 		/// <summary>The same for names and titles, which Sanctum keeps short.</summary>
 		public static string Label(string text) => Cut(text, MaxLabel);
+
+		/// <summary>
+		/// The same for a name or label that goes right into one of the card's texts, where
+		/// {{...}} means something. Everything else is a field's value, which Sanctum takes as is.
+		/// </summary>
+		private static string NoBraces(string text) => Clean(text).Replace("{", "").Replace("}", "");
 
 		private static string Cut(string text, int length)
 		{
@@ -222,13 +232,14 @@ namespace SanctumBridge
 			card["name"] = full.Length > 0 ? full : ShortName;
 			if (nick.Length > 0 && nick != full)
 				card["nickname"] = nick;
-			Line(Title("name"), Clean(pawn.Name?.ToStringFull ?? ShortName));
+			Line(Title("name"), NoBraces(pawn.Name?.ToStringFull ?? ShortName));
 		}
 
 		private void Basics()
 		{
 			Gender gender = pawn.gender;
-			Field("age", pawn.ageTracker.AgeBiologicalYears.ToString());
+			// "34", and for a baby "2 quadrums", as the Bio tab says it.
+			Field("age", pawn.ageTracker.AgeBiologicalYearsFloat.ToStringApproxAge());
 			if (pawn.ageTracker.AgeChronologicalYears != pawn.ageTracker.AgeBiologicalYears)
 				Text("chronological_age", pawn.ageTracker.AgeChronologicalYears.ToString());
 			Text("born", "BLSanctumBridge.BirthDate".Translate(
@@ -247,6 +258,9 @@ namespace SanctumBridge
 			Field("race", race);
 			if (!pawn.story.title.NullOrEmpty())
 				Text("colony_title", pawn.story.TitleCap);
+			// The Bio tab says "archer chief" and the like for people of other factions.
+			if (pawn.Faction != null && !pawn.Faction.IsPlayer)
+				Text("kind", pawn.KindLabel.CapitalizeFirst());
 		}
 
 		private void Belonging()
@@ -299,8 +313,8 @@ namespace SanctumBridge
 		private void Traits()
 		{
 			List<Trait> traits = pawn.story.traits.TraitsSorted.ToList();
-			Field("temperament", traits.Where(t => !t.Suppressed).Select(t => Clean(t.LabelCap)).ToCommaList(),
-				describe: false);
+			Field("temperament", traits.Where(t => !t.Suppressed).Select(t => Clean(t.LabelCap))
+				.ToCommaList(emptyIfNone: true), describe: false);
 			Text("traits", traits.Select(t => TraitLabel(t) + ": " + About(t.CurrentData.description)).ToLineList(),
 				describe: false);
 			if (traits.Count > 0)
@@ -315,6 +329,9 @@ namespace SanctumBridge
 
 		private void Skills()
 		{
+			// The Bio tab has none of this for babies: "Skills develop later during childhood".
+			if (pawn.DevelopmentalStage.Baby())
+				return;
 			List<string> levels = new List<string>();
 			List<string> passions = new List<string>();
 			JsonArray likes = new JsonArray();
@@ -326,11 +343,11 @@ namespace SanctumBridge
 				string label = Clean(skill.def.skillLabel.CapitalizeFirst());
 				string key = KeyOf(skill.def.defName, "_skill");
 				key = Custom(key, "BLSanctumBridge.SkillTitle".Translate(label), "float", skill.GetLevel());
-				levels.Add(label + " " + Macro(key));
+				levels.Add(NoBraces(label) + " " + Macro(key));
 				if (skill.passion == Passion.None)
 					continue;
 				string passion = "BLSanctumBridge.Passion." + skill.passion;
-				passions.Add(passion.CanTranslate() ? passion.Translate(label).ToString() : label);
+				passions.Add(HasText(passion) ? passion.Translate(label).ToString() : label);
 				likes.Add(label);
 			}
 			if (levels.Count > 0)
@@ -360,16 +377,16 @@ namespace SanctumBridge
 			string about = pawn.genes.UniqueXenotype ? "" :
 				pawn.genes.Xenotype.descriptionShort ?? pawn.genes.Xenotype.description;
 			Text("xenotype", (pawn.genes.XenotypeLabelCap + ". " + Clean(about)).Trim());
-			List("genes", pawn.genes.GenesListForReading.Where(g => g.Active).Select(g => g.LabelCap), describe: false);
+			// The genes for plain skin colors are all called "Skin color". The appearance has the color.
+			List("genes", pawn.genes.GenesListForReading.Where(g => g.Active
+				&& g.def.endogeneCategory != EndogeneCategory.Melanin).Select(g => g.LabelCap), describe: false);
 		}
 
 		private void Stats()
 		{
-			foreach ((StatCategoryDef category, JsonObject values) in PawnStats.Read(pawn))
-			{
-				string key = KeyOf("stats_" + category.defName.Replace("Pawn", ""));
-				Custom(key, "BLSanctumBridge.StatsTitle".Translate(category.LabelCap), "object", values);
-			}
+			foreach ((string heading, string defName, JsonObject values) in PawnStats.Read(pawn))
+				Custom(KeyOf("stats_" + defName.Replace("Pawn", "")), "BLSanctumBridge.StatsTitle".Translate(heading),
+					"object", values);
 		}
 
 		private string Notes()
@@ -377,7 +394,7 @@ namespace SanctumBridge
 			string colony = Faction.OfPlayerSilentFail?.Name ?? "";
 			Vector2 at = pawn.Tile.Valid ? Find.WorldGrid.LongLatOf(pawn.Tile) : Vector2.zero;
 			string date = GenDate.DateFullStringAt(GenTicks.TicksAbs, at);
-			return Clean("BLSanctumBridge.Notes".Translate(colony, date));
+			return NoBraces("BLSanctumBridge.Notes".Translate(colony, date));
 		}
 	}
 }

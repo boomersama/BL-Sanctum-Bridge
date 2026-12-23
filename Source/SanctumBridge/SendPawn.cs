@@ -19,7 +19,7 @@ namespace SanctumBridge
 				return;
 			if (!BridgeKey.Saved)
 			{
-				Messages.Message("BLSanctumBridge.NeedsKey".Translate(), MessageTypeDefOf.RejectInput, false);
+				// The settings page says how to get one.
 				Find.WindowStack.Add(new Dialog_ModSettings(SanctumBridgeMod.Instance));
 				return;
 			}
@@ -80,8 +80,10 @@ namespace SanctumBridge
 
 		private static void AskAboutExisting(PawnCard card, string name)
 		{
-			Find.WindowStack.Add(new Dialog_MessageBox(
-				"BLSanctumBridge.Exists".Translate(card.ShortName, name),
+			string exists = name.Length == 0 || name == card.ShortName
+				? "BLSanctumBridge.Exists".Translate(card.ShortName)
+				: "BLSanctumBridge.ExistsNamed".Translate(card.ShortName, name);
+			Find.WindowStack.Add(new Dialog_MessageBox(exists + "\n\n" + "BLSanctumBridge.ExistsUpdate".Translate(),
 				"BLSanctumBridge.UpdateCard".Translate(), () => _ = SendAgain(card, "update"),
 				"Cancel".Translate())
 			{
