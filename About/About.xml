@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+	<packageId>BL.SanctumBridge</packageId>
+	<name>[BL] Sanctum Bridge</name>
+	<author>boomer</author>
+	<description>Sends your pawns to Sanctum as character cards.
+
+Open a pawn's Bio tab and click the card button at the top right. Sanctum gets the pawn's portrait and everything in the bio: name, age, xenotype, backstories, traits, skills and passions, what they are incapable of, abilities, faction, ideoligion, titles and stats. Send the same pawn again to bring its card up to date. What you changed in Sanctum stays as you wrote it.
+
+Setup: in Sanctum, open Settings > Sanctum Bridge, turn it on and copy the key. In RimWorld, open Options > Mod settings > [BL] Sanctum Bridge and paste it.
+
+The mod only talks to this computer (127.0.0.1): when you click the button, and to test the connection when you paste the key or press Test connection.</description>
+	<supportedVersions>
+		<li>1.7</li>
+	</supportedVersions>
+	<url>https://github.com/boomersama/BL-Sanctum-Bridge</url>
+	<modDependencies>
+		<li>
+			<packageId>brrainz.harmony</packageId>
+			<displayName>Harmony</displayName>
+			<steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+			<downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases</downloadUrl>
+		</li>
+	</modDependencies>
+	<loadAfter>
+		<li>brrainz.harmony</li>
+		<li>Ludeon.RimWorld</li>
+	</loadAfter>
+</ModMetaData>

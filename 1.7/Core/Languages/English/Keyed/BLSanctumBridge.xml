@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+	<!-- The button and what it says -->
+	<BLSanctumBridge.SendTip>Send this person to Sanctum as a character card.</BLSanctumBridge.SendTip>
+	<BLSanctumBridge.Sent>{0} was sent to Sanctum.</BLSanctumBridge.Sent>
+	<BLSanctumBridge.Updated>Updated {0}'s card in Sanctum.</BLSanctumBridge.Updated>
+	<BLSanctumBridge.Kept>Kept your own changes to: {0}.</BLSanctumBridge.Kept>
+	<BLSanctumBridge.NotSent>Could not send {0} to Sanctum. {1}</BLSanctumBridge.NotSent>
+	<BLSanctumBridge.Failed>Could not send this person to Sanctum. The log has the details.</BLSanctumBridge.Failed>
+	<BLSanctumBridge.Exists>{0} already has a card in Sanctum.</BLSanctumBridge.Exists>
+	<BLSanctumBridge.ExistsNamed>{0} already has a card in Sanctum, named {1}.</BLSanctumBridge.ExistsNamed>
+	<BLSanctumBridge.ExistsUpdate>Updating it brings in the current portrait, bio and stats. Anything you changed or wrote in Sanctum stays.</BLSanctumBridge.ExistsUpdate>
+	<BLSanctumBridge.UpdateCard>Update card</BLSanctumBridge.UpdateCard>
+	<BLSanctumBridge.NewCard>Make a new card</BLSanctumBridge.NewCard>
+
+	<!-- What can go wrong -->
+	<BLSanctumBridge.Problem.Off>The Sanctum Bridge is off. In Sanctum, turn it on under Settings &gt; Sanctum Bridge.</BLSanctumBridge.Problem.Off>
+	<BLSanctumBridge.Problem.Key>Sanctum did not accept the key. Make a new one in Sanctum under Settings &gt; Sanctum Bridge.</BLSanctumBridge.Problem.Key>
+	<BLSanctumBridge.Problem.Timeout>Sanctum took too long to answer.</BLSanctumBridge.Problem.Timeout>
+	<BLSanctumBridge.Problem.Unreachable>Nothing answers on port {0}. Is Sanctum running on this computer?</BLSanctumBridge.Problem.Unreachable>
+	<BLSanctumBridge.Problem.NoBridge>What answers on port {0} has no Sanctum Bridge. Check the port, or update Sanctum.</BLSanctumBridge.Problem.NoBridge>
+	<BLSanctumBridge.Problem.Refused>Sanctum said: {0}</BLSanctumBridge.Problem.Refused>
+
+	<!-- Mod settings -->
+	<BLSanctumBridge.Settings.Intro>Sends people to Sanctum as character cards, with the button at the top right of their Bio tab.\n\nTo connect, open Settings &gt; Sanctum Bridge in Sanctum on this computer, turn it on, copy the key and paste it here.</BLSanctumBridge.Settings.Intro>
+	<BLSanctumBridge.Settings.PasteKey>Key</BLSanctumBridge.Settings.PasteKey>
+	<BLSanctumBridge.Settings.NotAKey>That is not a Sanctum Bridge key. It starts with sbk_.</BLSanctumBridge.Settings.NotAKey>
+	<BLSanctumBridge.Settings.KeySaved>Key saved</BLSanctumBridge.Settings.KeySaved>
+	<BLSanctumBridge.Settings.KeyNotSaved>Could not save the key. The log has the details.</BLSanctumBridge.Settings.KeyNotSaved>
+	<BLSanctumBridge.Settings.KeyNotDeleted>Could not delete the key file. The log has the details.</BLSanctumBridge.Settings.KeyNotDeleted>
+	<BLSanctumBridge.Settings.ForgetKey>Forget key</BLSanctumBridge.Settings.ForgetKey>
+	<BLSanctumBridge.Settings.Port>Sanctum's port</BLSanctumBridge.Settings.Port>
+	<BLSanctumBridge.Settings.Test>Test connection</BLSanctumBridge.Settings.Test>
+	<BLSanctumBridge.Settings.Testing>Connecting...</BLSanctumBridge.Settings.Testing>
+	<BLSanctumBridge.Settings.Connected>Connected to Sanctum.</BLSanctumBridge.Settings.Connected>
+
+	<!-- The card. {0}: a label, {1}: what it says -->
+	<BLSanctumBridge.Line>{0}: {1}</BLSanctumBridge.Line>
+	<BLSanctumBridge.Notes>Sent from RimWorld with [BL] Sanctum Bridge. Colony: {0}. Date: {1}.</BLSanctumBridge.Notes>
+	<BLSanctumBridge.BirthDate>{0} of {1}, {2}</BLSanctumBridge.BirthDate>
+	<BLSanctumBridge.RaceXenotype>{0} ({1})</BLSanctumBridge.RaceXenotype>
+	<BLSanctumBridge.RoyalTitle>{0} of {1} (honor: {2})</BLSanctumBridge.RoyalTitle>
+	<BLSanctumBridge.SkillTitle>{0} skill</BLSanctumBridge.SkillTitle>
+	<BLSanctumBridge.StatsTitle>Stats: {0}</BLSanctumBridge.StatsTitle>
+	<BLSanctumBridge.Suppressed>{0} (suppressed)</BLSanctumBridge.Suppressed>
+	<BLSanctumBridge.LikesColor>the color {0}</BLSanctumBridge.LikesColor>
+	<BLSanctumBridge.Passion.Minor>{0} (interested)</BLSanctumBridge.Passion.Minor>
+	<BLSanctumBridge.Passion.Major>{0} (burning passion)</BLSanctumBridge.Passion.Major>
+
+	<BLSanctumBridge.Field.name>Name</BLSanctumBridge.Field.name>
+	<BLSanctumBridge.Field.age>Age</BLSanctumBridge.Field.age>
+	<BLSanctumBridge.Field.chronological_age>Chronological age</BLSanctumBridge.Field.chronological_age>
+	<BLSanctumBridge.Field.born>Born</BLSanctumBridge.Field.born>
+	<BLSanctumBridge.Field.sex>Sex</BLSanctumBridge.Field.sex>
+	<BLSanctumBridge.Field.race>Race</BLSanctumBridge.Field.race>
+	<BLSanctumBridge.Field.colony_title>Title</BLSanctumBridge.Field.colony_title>
+	<BLSanctumBridge.Field.kind>Kind</BLSanctumBridge.Field.kind>
+	<BLSanctumBridge.Field.faction>Faction</BLSanctumBridge.Field.faction>
+	<BLSanctumBridge.Field.other_factions>Other factions</BLSanctumBridge.Field.other_factions>
+	<BLSanctumBridge.Field.ideoligion>Ideoligion</BLSanctumBridge.Field.ideoligion>
+	<BLSanctumBridge.Field.ideoligion_role>Ideoligion role</BLSanctumBridge.Field.ideoligion_role>
+	<BLSanctumBridge.Field.ideoligion_certainty>Ideoligion certainty</BLSanctumBridge.Field.ideoligion_certainty>
+	<BLSanctumBridge.Field.royal_titles>Royal titles</BLSanctumBridge.Field.royal_titles>
+	<BLSanctumBridge.Field.unwaveringly_loyal>Unwaveringly loyal</BLSanctumBridge.Field.unwaveringly_loyal>
+	<BLSanctumBridge.Field.quests>Quests</BLSanctumBridge.Field.quests>
+	<BLSanctumBridge.Field.appearance>Appearance</BLSanctumBridge.Field.appearance>
+	<BLSanctumBridge.Field.childhood>Childhood</BLSanctumBridge.Field.childhood>
+	<BLSanctumBridge.Field.adulthood>Adulthood</BLSanctumBridge.Field.adulthood>
+	<BLSanctumBridge.Field.traits>Traits</BLSanctumBridge.Field.traits>
+	<BLSanctumBridge.Field.incapable_of>Incapable of</BLSanctumBridge.Field.incapable_of>
+	<BLSanctumBridge.Field.skills>Skills (0 to 20)</BLSanctumBridge.Field.skills>
+	<BLSanctumBridge.Field.passions>Passions</BLSanctumBridge.Field.passions>
+	<BLSanctumBridge.Field.favorite_color>Favorite color</BLSanctumBridge.Field.favorite_color>
+	<BLSanctumBridge.Field.abilities>Abilities</BLSanctumBridge.Field.abilities>
+	<BLSanctumBridge.Field.xenotype>Xenotype</BLSanctumBridge.Field.xenotype>
+	<BLSanctumBridge.Field.genes>Genes</BLSanctumBridge.Field.genes>
+
+	<!-- Names of other parts of the card, for "Kept your own changes to" -->
+	<BLSanctumBridge.Part.picture>Portrait</BLSanctumBridge.Part.picture>
+	<BLSanctumBridge.Part.name>Name</BLSanctumBridge.Part.name>
+	<BLSanctumBridge.Part.nickname>Nickname</BLSanctumBridge.Part.nickname>
+	<BLSanctumBridge.Part.description>Description</BLSanctumBridge.Part.description>
+	<BLSanctumBridge.Part.personality>Personality</BLSanctumBridge.Part.personality>
+	<BLSanctumBridge.Part.creator_notes>Creator notes</BLSanctumBridge.Part.creator_notes>
+	<BLSanctumBridge.Part.tags>Tags</BLSanctumBridge.Part.tags>
+	<BLSanctumBridge.Field.first_name>First name</BLSanctumBridge.Field.first_name>
+	<BLSanctumBridge.Field.last_name>Last name</BLSanctumBridge.Field.last_name>
+	<BLSanctumBridge.Field.pronouns>Pronouns</BLSanctumBridge.Field.pronouns>
+	<BLSanctumBridge.Field.temperament>Temperament</BLSanctumBridge.Field.temperament>
+	<BLSanctumBridge.Field.likes>Likes</BLSanctumBridge.Field.likes>
+
+	<!-- Looks -->
+	<BLSanctumBridge.Looks.Build>Build: {0}</BLSanctumBridge.Looks.Build>
+	<BLSanctumBridge.Looks.Skin>Skin: {0}</BLSanctumBridge.Looks.Skin>
+	<BLSanctumBridge.Looks.Hair>Hair: {0}, {1} style</BLSanctumBridge.Looks.Hair>
+	<BLSanctumBridge.Looks.HairColor>Hair: {0}</BLSanctumBridge.Looks.HairColor>
+	<BLSanctumBridge.Looks.NoHair>Hair: {0}</BLSanctumBridge.Looks.NoHair>
+	<BLSanctumBridge.Looks.Beard>Beard: {0}</BLSanctumBridge.Looks.Beard>
+	<BLSanctumBridge.Looks.Tattoos>Tattoos: {0}</BLSanctumBridge.Looks.Tattoos>
+	<BLSanctumBridge.Looks.Wearing>Wearing: {0}</BLSanctumBridge.Looks.Wearing>
+	<BLSanctumBridge.Build.Male>average</BLSanctumBridge.Build.Male>
+	<BLSanctumBridge.Build.Female>average</BLSanctumBridge.Build.Female>
+	<BLSanctumBridge.Build.Thin>thin</BLSanctumBridge.Build.Thin>
+	<BLSanctumBridge.Build.Fat>heavyset</BLSanctumBridge.Build.Fat>
+	<BLSanctumBridge.Build.Hulk>hulking</BLSanctumBridge.Build.Hulk>
+	<BLSanctumBridge.Build.Child>child</BLSanctumBridge.Build.Child>
+	<BLSanctumBridge.Build.Baby>baby</BLSanctumBridge.Build.Baby>
+	<BLSanctumBridge.Color.Black>black</BLSanctumBridge.Color.Black>
+	<BLSanctumBridge.Color.DarkGray>dark gray</BLSanctumBridge.Color.DarkGray>
+	<BLSanctumBridge.Color.Gray>gray</BLSanctumBridge.Color.Gray>
+	<BLSanctumBridge.Color.LightGray>light gray</BLSanctumBridge.Color.LightGray>
+	<BLSanctumBridge.Color.White>white</BLSanctumBridge.Color.White>
+	<BLSanctumBridge.Color.Pale>pale</BLSanctumBridge.Color.Pale>
+	<BLSanctumBridge.Color.Fair>fair</BLSanctumBridge.Color.Fair>
+	<BLSanctumBridge.Color.Light>light</BLSanctumBridge.Color.Light>
+	<BLSanctumBridge.Color.Tan>tan</BLSanctumBridge.Color.Tan>
+	<BLSanctumBridge.Color.LightBrown>light brown</BLSanctumBridge.Color.LightBrown>
+	<BLSanctumBridge.Color.Brown>brown</BLSanctumBridge.Color.Brown>
+	<BLSanctumBridge.Color.DarkBrown>dark brown</BLSanctumBridge.Color.DarkBrown>
+	<BLSanctumBridge.Color.Blond>blond</BLSanctumBridge.Color.Blond>
+	<BLSanctumBridge.Color.Ginger>ginger</BLSanctumBridge.Color.Ginger>
+	<BLSanctumBridge.Color.Auburn>auburn</BLSanctumBridge.Color.Auburn>
+	<BLSanctumBridge.Color.Red>red</BLSanctumBridge.Color.Red>
+	<BLSanctumBridge.Color.DarkRed>dark red</BLSanctumBridge.Color.DarkRed>
+	<BLSanctumBridge.Color.Orange>orange</BLSanctumBridge.Color.Orange>
+	<BLSanctumBridge.Color.Yellow>yellow</BLSanctumBridge.Color.Yellow>
+	<BLSanctumBridge.Color.Green>green</BLSanctumBridge.Color.Green>
+	<BLSanctumBridge.Color.Teal>teal</BLSanctumBridge.Color.Teal>
+	<BLSanctumBridge.Color.Blue>blue</BLSanctumBridge.Color.Blue>
+	<BLSanctumBridge.Color.Purple>purple</BLSanctumBridge.Color.Purple>
+	<BLSanctumBridge.Color.Pink>pink</BLSanctumBridge.Color.Pink>
+</LanguageData>
