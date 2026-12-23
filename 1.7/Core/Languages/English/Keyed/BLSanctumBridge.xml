@@ -93,6 +93,7 @@
 	<BLSanctumBridge.Looks.Build>Build: {0}</BLSanctumBridge.Looks.Build>
 	<BLSanctumBridge.Looks.Skin>Skin: {0}</BLSanctumBridge.Looks.Skin>
 	<BLSanctumBridge.Looks.Hair>Hair: {0}, {1} style</BLSanctumBridge.Looks.Hair>
+	<BLSanctumBridge.Looks.HairColor>Hair: {0}</BLSanctumBridge.Looks.HairColor>
 	<BLSanctumBridge.Looks.NoHair>Hair: {0}</BLSanctumBridge.Looks.NoHair>
 	<BLSanctumBridge.Looks.Beard>Beard: {0}</BLSanctumBridge.Looks.Beard>
 	<BLSanctumBridge.Looks.Tattoos>Tattoos: {0}</BLSanctumBridge.Looks.Tattoos>

@@ -23,7 +23,14 @@ namespace SanctumBridge
 			if (hair != null && (hair.noGraphic || hair == HairDefOf.Bald))
 				Add("NoHair", hair.label);
 			else if (hair != null)
-				Add("Hair", ColorNames.Hair(pawn.story.HairColor), hair.label);
+			{
+				string color = ColorNames.Hair(pawn.story.HairColor);
+				// Many hair mods only number their styles ("ABChair19"), which says nothing about the look.
+				if (hair.label.NullOrEmpty() || hair.label.Any(char.IsDigit))
+					Add("HairColor", color);
+				else
+					Add("Hair", color, hair.label);
+			}
 			BeardDef beard = pawn.style?.beardDef;
 			if (beard != null && !beard.noGraphic && beard != BeardDefOf.NoBeard)
 				Add("Beard", beard.label);

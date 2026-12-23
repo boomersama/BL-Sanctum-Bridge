@@ -226,8 +226,8 @@ namespace SanctumBridge
 			{
 				full = Label((name.First + " " + name.Last).Trim());
 				nick = Label(name.Nick);
-				fields["first_name"] = Clean(name.First);
-				fields["last_name"] = Clean(name.Last);
+				fields["first_name"] = NoBraces(name.First);
+				fields["last_name"] = NoBraces(name.Last);
 			}
 			card["name"] = full.Length > 0 ? full : ShortName;
 			if (nick.Length > 0 && nick != full)
