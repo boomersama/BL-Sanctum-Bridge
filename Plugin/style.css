@@ -55,3 +55,15 @@
 .people .btn {
 	min-width: 6.2rem;
 }
+/* What happened stays in view, however long the list is. */
+.settings .status {
+	position: sticky;
+	bottom: 0;
+}
+.settings .status:not(:empty) {
+	padding: 0.5rem 0.7rem;
+	background: var(--surface-1);
+}
+#sent:focus {
+	outline: none;
+}

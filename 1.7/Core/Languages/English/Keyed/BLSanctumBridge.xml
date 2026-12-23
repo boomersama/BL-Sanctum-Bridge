@@ -5,6 +5,7 @@
 	<BLSanctumBridge.Sent>{0} was sent to Sanctum.</BLSanctumBridge.Sent>
 	<BLSanctumBridge.Updated>Updated {0}'s card in Sanctum.</BLSanctumBridge.Updated>
 	<BLSanctumBridge.Kept>Kept your own changes to: {0}.</BLSanctumBridge.Kept>
+	<BLSanctumBridge.Incomplete>Some details could not be read. The log says which.</BLSanctumBridge.Incomplete>
 	<BLSanctumBridge.NotSent>Could not send {0} to Sanctum. {1}</BLSanctumBridge.NotSent>
 	<BLSanctumBridge.Failed>Could not send this person to Sanctum. The log has the details.</BLSanctumBridge.Failed>
 	<BLSanctumBridge.Exists>{0} already has a card in Sanctum.</BLSanctumBridge.Exists>
@@ -14,7 +15,7 @@
 	<BLSanctumBridge.NewCard>Make a new card</BLSanctumBridge.NewCard>
 
 	<!-- What can go wrong. {0}: the port, or what Sanctum said -->
-	<BLSanctumBridge.Problem.NoPlugin>Sanctum doesn't have the Sanctum Bridge plugin yet. The mod settings say how to get it.</BLSanctumBridge.Problem.NoPlugin>
+	<BLSanctumBridge.Problem.NoPlugin>Sanctum doesn't have the Sanctum Bridge plugin yet. Install it in Sanctum, under Plugins.</BLSanctumBridge.Problem.NoPlugin>
 	<BLSanctumBridge.Problem.PluginOff>The Sanctum Bridge plugin is off. Turn it on in Sanctum, under Plugins.</BLSanctumBridge.Problem.PluginOff>
 	<BLSanctumBridge.Problem.Timeout>Sanctum took too long to answer.</BLSanctumBridge.Problem.Timeout>
 	<BLSanctumBridge.Problem.Unreachable>Nothing answers on port {0}. Is Sanctum running on this computer?</BLSanctumBridge.Problem.Unreachable>

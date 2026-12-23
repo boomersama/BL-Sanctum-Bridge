@@ -33,12 +33,12 @@ namespace SanctumBridge
 
 	/// <summary>
 	/// Sends a pawn to Sanctum: a new card the first time, an update after that. The plugin in
-	/// Sanctum remembers which card belongs to which pawn ("sent"), and what each part of the
-	/// card was when it was last sent ("marks:..."). Works on any thread.
+	/// Sanctum remembers which card belongs to which pawn ("sent"), and what was sent to a card
+	/// ("marks:" and its id, see <see cref="CardHistory"/>). Works on any thread.
 	/// </summary>
 	internal static class Bridge
 	{
-		private const string Links = "sent";
+		private const string Links = "sent", Marks = "marks:";
 
 		/// <summary>Throws a <see cref="SanctumException"/> when Sanctum or the plugin isn't there.</summary>
 		public static Task Test(int port) => new SanctumClient(port).Stored(Links);
@@ -51,7 +51,9 @@ namespace SanctumBridge
 			// This comes first: it only answers when Sanctum is there and the plugin is on.
 			JsonObject links = await sanctum.Stored(Links) as JsonObject;
 			string id = CardParts.TextOf((links?[source] as JsonObject)?["card"]);
-			JsonObject card = existing != Existing.New && SanctumClient.IsCardId(id) ? await sanctum.Card(id) : null;
+			if (!SanctumClient.IsCardId(id))
+				id = null;
+			JsonObject card = existing != Existing.New && id != null ? await sanctum.Card(id) : null;
 			if (card != null && existing == Existing.Ask)
 				return new Sent
 				{
@@ -59,13 +61,8 @@ namespace SanctumBridge
 					Name = CardParts.TextOf((card["data"] as JsonObject)?["name"]) ?? ""
 				};
 
-			async Task Remember(Dictionary<string, string> marks)
-			{
-				JsonObject all = new JsonObject();
-				foreach (KeyValuePair<string, string> mark in marks)
-					all[mark.Key] = mark.Value;
-				await sanctum.Store("marks:" + source, all);
-			}
+			CardHistory history;
+			Task Remember() => sanctum.Store(Marks + id, history.ToJson());
 
 			async Task Link()
 			{
@@ -80,59 +77,51 @@ namespace SanctumBridge
 				await sanctum.Store(Links, links.DeepClone());
 			}
 
+			// Any step can fail, so what goes on the card next is always remembered first.
+			async Task SetPicture(string now, string news)
+			{
+				history.Picture = news + " " + now;
+				await Remember();
+				await sanctum.SetPicture(id, parts.Picture);
+				history.Picture = news;
+				await Remember();
+			}
+
+			string portrait = parts.Picture == null ? null : CardParts.PictureMark(parts.Picture);
 			if (card == null)
 			{
+				string before = id;
 				id = await sanctum.Create(parts.ToCard());
-				Dictionary<string, string> marks = parts.Marks();
-				// The stand-in picture counts as sent, so the portrait may take its place at any time.
-				marks[CardParts.PicturePart] = CardParts.PictureMark(await sanctum.Picture(id));
-				await Remember(marks);
+				history = parts.History();
+				// The stand-in picture counts as sent, so a portrait may take its place at any time.
+				history.Picture = CardParts.PictureMark(await sanctum.Picture(id));
+				await Remember();
 				await Link();
-				if (parts.Picture != null)
-				{
-					await sanctum.SetPicture(id, parts.Picture);
-					marks[CardParts.PicturePart] = CardParts.PictureMark(parts.Picture);
-					await Remember(marks);
-				}
+				if (before != null)
+					await sanctum.Store(Marks + before, null);
+				if (portrait != null)
+					await SetPicture(history.Picture, portrait);
 				return new Sent { Outcome = Outcome.Created, Name = parts.Name };
 			}
 
-			Dictionary<string, string> before = ((await sanctum.Stored("marks:" + source) as JsonObject) ?? new JsonObject())
-				.Where(m => CardParts.TextOf(m.Value) != null).ToDictionary(m => m.Key, m => CardParts.TextOf(m.Value));
-			CardParts.Changes changes = parts.Update(card, before);
+			history = CardHistory.From(await sanctum.Stored(Marks + id));
+			CardParts.Changes changes = parts.Update(card, history);
 			if (changes.Any)
+			{
+				await Remember();
 				await sanctum.Save(id, card);
-			await UpdatePicture(sanctum, id, parts.Picture, before, changes);
-			await Remember(changes.Marks);
+			}
+			if (portrait != null && portrait != history.Picture)
+			{
+				// The same rule as for the other parts: a picture chosen in Sanctum stays.
+				string now = CardParts.PictureMark(await sanctum.Picture(id));
+				if (now == portrait || history.Picture.Split(' ').Contains(now))
+					await SetPicture(now, portrait);
+				else
+					changes.Kept.Add(CardParts.PicturePart);
+			}
 			await Link();
 			return new Sent { Outcome = Outcome.Updated, Name = parts.Name, Kept = changes.Kept };
-		}
-
-		/// <summary>The same rule as for the other parts: a picture chosen in Sanctum stays.</summary>
-		private static async Task UpdatePicture(SanctumClient sanctum, string id, byte[] picture,
-			Dictionary<string, string> before, CardParts.Changes changes)
-		{
-			before.TryGetValue(CardParts.PicturePart, out string was);
-			if (picture != null)
-			{
-				string news = CardParts.PictureMark(picture);
-				if (!CardParts.IsNewest(was, news))
-				{
-					string now = CardParts.PictureMark(await sanctum.Picture(id));
-					if (now == news || CardParts.WasSent(was, now))
-					{
-						if (now != news)
-							await sanctum.SetPicture(id, picture);
-						was = CardParts.Newer(news, was);
-					}
-					else
-					{
-						changes.Kept.Add(CardParts.PicturePart);
-					}
-				}
-			}
-			if (was != null)
-				changes.Marks[CardParts.PicturePart] = was;
 		}
 	}
 }

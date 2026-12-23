@@ -54,7 +54,10 @@ namespace SanctumBridge
 			Part("stats", Stats);
 			// Sanctum wants a name, whatever the player or a mod did to this one.
 			if (Parts.Name.Length == 0)
+			{
 				Parts.AddLabel("name", pawn.def.defName);
+				Parts.StandInName = true;
+			}
 
 			Parts.AddText("description", description.ToString());
 			Parts.AddText("creator_notes", Notes());
@@ -102,7 +105,10 @@ namespace SanctumBridge
 
 		// ---------- writing ----------
 
-		/// <summary>One section. When a mod breaks it, the rest of the card still goes out.</summary>
+		/// <summary>
+		/// One section. When a mod breaks it, the rest of the card still goes out, and a card that
+		/// already has this section keeps it.
+		/// </summary>
 		private void Part(string name, Action read)
 		{
 			try
@@ -111,6 +117,7 @@ namespace SanctumBridge
 			}
 			catch (Exception e)
 			{
+				Parts.Incomplete = true;
 				Log.Warning("[BL] Sanctum Bridge: left out part of the card (" + name + "): " + e);
 			}
 		}

@@ -23,6 +23,8 @@ namespace SanctumBridge.Tests
 		public bool Installed = true, On = true;
 		/// <summary>When set, everything gets this answer instead.</summary>
 		public (int status, string body)? Always;
+		/// <summary>The one request that fails, counted from now on.</summary>
+		public int FailAt = -1;
 
 		public FakeSanctum()
 		{
@@ -53,8 +55,7 @@ namespace SanctumBridge.Tests
 				context.Response.StatusCode = status;
 				if (status == 302)
 					context.Response.RedirectLocation = "http://127.0.0.1:" + Port + "/elsewhere";
-				context.Response.OutputStream.Write(answer);
-				context.Response.Close();
+				context.Response.Close(answer, false);
 			}
 		}
 
@@ -65,6 +66,8 @@ namespace SanctumBridge.Tests
 			JsonObject Sent() => JsonNode.Parse(body).AsObject();
 			if (Always is (int status, string text))
 				return Say(status, text);
+			if (FailAt >= 0 && FailAt-- == 0)
+				return Say(500, "{\"message\":\"No\"}");
 			if (url == "/api/extensions")
 				return Say(200, new JsonObject { ["extensions"] = Installed
 					? new JsonArray(new JsonObject { ["id"] = "sanctum-bridge", ["enabled"] = On }) : new JsonArray() }.ToJsonString());
@@ -132,8 +135,11 @@ namespace SanctumBridge.Tests
 			Assert.Equal("card-0", (string)sanctum.Storage["sent"][Pawn]["card"]);
 			Assert.Equal("Vera", (string)sanctum.Storage["sent"][Pawn]["name"]);
 			Assert.Equal("New Hope", (string)sanctum.Storage["sent"][Pawn]["colony"]);
-			Assert.Equal(new[] { "name", "field.age", "picture" },
-				sanctum.Storage["marks:" + Pawn].AsObject().Select(m => m.Key));
+			Assert.InRange((long)sanctum.Storage["sent"][Pawn]["at"], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 60000,
+				DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+			JsonObject marks = sanctum.Storage["marks:card-0"].AsObject();
+			Assert.Equal(new[] { "name", "field.age" }, marks["parts"].AsObject().Select(m => m.Key));
+			Assert.Equal(CardParts.PictureMark(FakeSanctum.Png(1)), (string)marks["picture"]);
 		}
 
 		[Fact]
@@ -147,7 +153,11 @@ namespace SanctumBridge.Tests
 			Assert.Equal(2, sanctum.Asked.Count);
 			Assert.Equal("34", Age("card-0"));
 
-			Assert.Equal(Outcome.Updated, (await Send(Vera("35", 2), Existing.Update)).Outcome);
+			CardParts renamed = Vera("35", 2);
+			renamed.AddLabel("name", "Vera Smith");
+			Assert.Equal(Outcome.Updated, (await Send(renamed, Existing.Update)).Outcome);
+			Assert.Equal("Vera Smith", (string)sanctum.Cards["card-0"]["data"]["name"]);
+			Assert.Equal("Vera Smith", (string)sanctum.Storage["sent"][Pawn]["name"]);
 			Assert.Equal("35", Age("card-0"));
 			Assert.Equal(FakeSanctum.Png(2), sanctum.Pictures["card-0"]);
 
@@ -155,6 +165,8 @@ namespace SanctumBridge.Tests
 			Assert.Equal("35", Age("card-0"));
 			Assert.Equal("36", Age("card-1"));
 			Assert.Equal("card-1", (string)sanctum.Storage["sent"][Pawn]["card"]);
+			Assert.Null(sanctum.Storage["marks:card-0"]);
+			Assert.NotNull(sanctum.Storage["marks:card-1"]);
 		}
 
 		[Fact]
@@ -174,6 +186,86 @@ namespace SanctumBridge.Tests
 			Assert.Empty((await Send(Vera(), Existing.Update)).Kept);
 			Assert.Equal(new[] { "picture" }, (await Send(Vera(picture: 2), Existing.Update)).Kept);
 			Assert.Equal(FakeSanctum.Png(9), sanctum.Pictures["card-0"]);
+		}
+
+		[Fact]
+		public async Task AnOlderPictureChosenInSanctumStays()
+		{
+			await Send(Vera());
+			await Send(Vera(picture: 2), Existing.Update);
+			sanctum.Pictures["card-0"] = FakeSanctum.Png(1);
+			Assert.Equal(new[] { "picture" }, (await Send(Vera(picture: 3), Existing.Update)).Kept);
+			Assert.Equal(FakeSanctum.Png(1), sanctum.Pictures["card-0"]);
+		}
+
+		/// <summary>Sanctum stops, or the plugin is turned off, at any point of an update.</summary>
+		[Fact]
+		public async Task AnUpdateThatStopsHalfwayIsMadeUpForLater()
+		{
+			int steps = 0;
+			for (bool failed = true; failed; steps++)
+			{
+				sanctum.Cards.Clear();
+				sanctum.Storage.Clear();
+				await Send(Vera());
+				sanctum.FailAt = steps;
+				failed = await Record.ExceptionAsync(() => Send(Vera("35", 2), Existing.Update)) != null;
+				sanctum.FailAt = -1;
+				Assert.Empty((await Send(Vera("36", 3), Existing.Update)).Kept);
+				Assert.Equal("36", Age("card-0"));
+				Assert.Equal(FakeSanctum.Png(3), sanctum.Pictures["card-0"]);
+				Assert.Single(sanctum.Cards);
+			}
+			Assert.InRange(steps, 10, 20);
+		}
+
+		/// <summary>Once the card is linked, a failure doesn't lead to a second card.</summary>
+		[Fact]
+		public async Task ANewCardThatStopsHalfwayIsMadeUpForLater()
+		{
+			int steps = 0;
+			for (bool failed = true; failed; steps++)
+			{
+				sanctum.Cards.Clear();
+				sanctum.Storage.Clear();
+				sanctum.FailAt = steps;
+				failed = await Record.ExceptionAsync(() => Send(Vera())) != null;
+				sanctum.FailAt = -1;
+				bool linked = sanctum.Storage.ContainsKey("sent");
+				Sent sent = await Send(Vera("36", 3), Existing.Update);
+				string id = (string)sanctum.Storage["sent"][Pawn]["card"];
+				Assert.Equal(linked ? Outcome.Updated : Outcome.Created, sent.Outcome);
+				Assert.InRange(sanctum.Cards.Count, 1, linked ? 1 : 2);
+				Assert.Equal("36", Age(id));
+				Assert.Empty(sent.Kept);
+				Assert.Equal(FakeSanctum.Png(3), sanctum.Pictures[id]);
+			}
+			Assert.InRange(steps, 9, 20);
+		}
+
+		/// <summary>The old card stays linked until the new one is, and still knows what was sent to it.</summary>
+		[Fact]
+		public async Task ASecondCardThatStopsHalfwayLeavesTheFirstAsItWas()
+		{
+			int steps = 0;
+			for (bool failed = true; failed; steps++)
+			{
+				sanctum.Cards.Clear();
+				sanctum.Storage.Clear();
+				await Send(Vera());
+				sanctum.Cards["card-0"]["data"]["nickname"] = "Vee";
+				sanctum.FailAt = steps;
+				failed = await Record.ExceptionAsync(() => Send(Vera("35", 2), Existing.New)) != null;
+				sanctum.FailAt = -1;
+				CardParts next = Vera("36", 3);
+				next.AddLabel("nickname", "Doc");
+				Sent sent = await Send(next, Existing.Update);
+				string id = (string)sanctum.Storage["sent"][Pawn]["card"];
+				Assert.Equal(id == "card-0" ? new[] { "nickname" } : Array.Empty<string>(), sent.Kept);
+				Assert.Equal("36", Age(id));
+				Assert.Equal(FakeSanctum.Png(3), sanctum.Pictures[id]);
+			}
+			Assert.InRange(steps, 9, 20);
 		}
 
 		[Fact]

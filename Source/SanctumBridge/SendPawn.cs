@@ -86,6 +86,8 @@ namespace SanctumBridge
 			List<string> kept = sent.Kept.Select(card.PartLabel).Distinct().ToList();
 			if (kept.Count > 0)
 				text += " " + "BLSanctumBridge.Kept".Translate(kept.ToCommaList());
+			if (card.Parts.Incomplete)
+				text += " " + "BLSanctumBridge.Incomplete".Translate();
 			Messages.Message(text, MessageTypeDefOf.TaskCompletion, false);
 		}
 

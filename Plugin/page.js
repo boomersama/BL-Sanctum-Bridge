@@ -1,17 +1,21 @@
 // The plugin's page in Sanctum. The mod keeps what it sent in this plugin's storage:
 //   sent              { [pawn]: { card, name, colony, at } }
-//   marks:<pawn>      a hash of each part of the card as it was last sent
+//   marks:<card>      hashes of what was sent, to tell your edits from the game's news
 // Names come from the game and its mods, so they only ever go in as text (h and fill do that).
 
 import { $, h, fill, errorText, statusLine } from '/ext-ui.js';
 
 const { storage } = window.sanctum;
 const EVERY = 5000;
-const SURE = 4000;
+const SURE = 6000;
+/** A double-click asks, but doesn't answer. */
+const DOUBLE = 500;
 
 const say = statusLine($('status'));
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 let shown;
+/** Whether the last look at the list failed. */
+let lost = false;
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const read = async () => {
@@ -22,15 +26,22 @@ const read = async () => {
 async function unlink(pawn) {
 	// Read again: the game may have sent someone since the list was drawn.
 	const { [pawn]: gone, ...rest } = await read();
-	if (gone) await storage.set('sent', rest);
-	await storage.set(`marks:${pawn}`, null);
+	if (!gone) return;
+	await storage.set('sent', rest);
+	await storage.set(`marks:${gone.card}`, null);
 }
+
+const buttons = () => [...$('people').querySelectorAll('button')];
 
 /** Asks once more on the button itself, and forgets the question after a moment. */
 function unlinkButton(pawn, name) {
-	let sure = false;
+	let asked = 0;
+	let timer;
+	let busy = false;
 	const ask = (on) => {
-		sure = on;
+		clearTimeout(timer);
+		asked = on ? performance.now() : 0;
+		if (on) timer = setTimeout(ask, SURE, false);
 		button.textContent = on ? 'Really?' : 'Unlink';
 		button.setAttribute('aria-label', on ? `Really unlink ${name}?` : `Unlink ${name}`);
 		button.classList.toggle('danger', on);
@@ -38,21 +49,22 @@ function unlinkButton(pawn, name) {
 	const button = h('button', {
 		type: 'button',
 		class: 'btn',
+		dataset: { pawn },
+		// Holding a key down would answer the question too, and go on with the next person.
+		onkeydown: (e) => e.repeat && /^(Enter| )$/.test(e.key) && e.preventDefault(),
 		onclick: async () => {
-			if (!sure) {
-				ask(true);
-				setTimeout(() => ask(false), SURE);
-				return;
-			}
-			button.disabled = true;
+			if (!asked) return ask(true);
+			if (busy || performance.now() - asked < DOUBLE) return;
+			busy = true;
 			try {
 				await unlink(pawn);
+				await refresh();
 				say(`Unlinked ${name}`);
 			} catch (e) {
 				say(errorText(e), true);
 			}
-			button.disabled = false;
-			await refresh();
+			busy = false;
+			ask(false);
 		}
 	});
 	ask(false);
@@ -82,14 +94,31 @@ async function refresh() {
 	const people = Object.entries(sent)
 		.filter(([, p]) => isObject(p))
 		.sort(([, a], [, b]) => b.at - a.at);
+	const at = buttons().indexOf(document.activeElement);
+	const pawn = document.activeElement?.dataset.pawn;
 	fill($('people'), people.map(person));
 	$('count').textContent = people.length || '';
 	$('empty').hidden = people.length > 0;
 	$('about').hidden = people.length === 0;
+	if (at < 0) return;
+	// The list is new, so the keyboard goes on from the same person, or the one who took their place.
+	const all = buttons();
+	(all.find((b) => b.dataset.pawn === pawn) ?? all[at] ?? all.at(-1) ?? $('sent')).focus({
+		preventScroll: true
+	});
 }
 
-const look = () =>
-	document.visibilityState === 'visible' && refresh().catch((e) => say(errorText(e), true));
+async function look() {
+	if (document.visibilityState !== 'visible') return;
+	try {
+		await refresh();
+		if (lost) say('');
+		lost = false;
+	} catch (e) {
+		if (!lost) say(errorText(e), true);
+		lost = true;
+	}
+}
 
 // The mod knows Sanctum's usual port. Any other has to go in its settings.
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port !== '3033') {

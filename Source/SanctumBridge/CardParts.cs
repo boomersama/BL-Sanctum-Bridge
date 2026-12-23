@@ -21,6 +21,9 @@ namespace SanctumBridge
 		/// <summary>The portrait counts as a part too, but it isn't in the card's data.</summary>
 		public const string PicturePart = "picture";
 
+		/// <summary>Where a card has the number of its last update: data.extensions.sanctum_bridge.</summary>
+		private const string Extension = "sanctum_bridge", Revision = "revision";
+
 		private const string Field = "field.";
 		private const string Custom = "custom.";
 		private const int MaxItems = 200;
@@ -33,6 +36,12 @@ namespace SanctumBridge
 
 		/// <summary>The portrait as a PNG, or null.</summary>
 		public byte[] Picture { get; set; }
+
+		/// <summary>Some of it couldn't be read, so what is missing here may still be there in the game.</summary>
+		public bool Incomplete { get; set; }
+
+		/// <summary>The name is only there because Sanctum wants one. It never replaces another.</summary>
+		public bool StandInName { get; set; }
 
 		public string Name => TextOf(this["name"]) ?? "";
 
@@ -74,8 +83,6 @@ namespace SanctumBridge
 				["objective"] = CardText.Label(objective),
 				["possessive"] = CardText.Label(possessive)
 			});
-
-		public bool HasCustom(string key) => parts.ContainsKey(Custom + key);
 
 		public bool AddCustom(string key, string title, string value) =>
 			AddCustom(key, title, "string", CardText.Plain(value));
@@ -141,7 +148,11 @@ namespace SanctumBridge
 				["data"] = new JsonObject
 				{
 					["group_only_greetings"] = new JsonArray(),
-					["extensions"] = new JsonObject { ["sanctum"] = new JsonObject { ["version"] = 1 } }
+					["extensions"] = new JsonObject
+					{
+						["sanctum"] = new JsonObject { ["version"] = 1 },
+						[Extension] = new JsonObject { [Revision] = 1 }
+					}
 				}
 			};
 			foreach (string part in order)
@@ -149,60 +160,61 @@ namespace SanctumBridge
 			return card;
 		}
 
-		/// <summary>
-		/// A hash of every part: what was sent, to tell later what was edited in Sanctum. After
-		/// updates a mark is a few of them, the newest first (see <see cref="Newer"/>).
-		/// </summary>
-		public Dictionary<string, string> Marks() => order.ToDictionary(part => part, part => Mark(parts[part]));
+		/// <summary>What was sent with a new card.</summary>
+		public CardHistory History()
+		{
+			CardHistory history = new CardHistory();
+			history.Add(order.Select(part => KeyValuePair.Create(part, Mark(parts[part]))));
+			return history;
+		}
 
 		/// <summary>What an update did with a card.</summary>
 		public class Changes
 		{
 			public bool Any;
-			public readonly Dictionary<string, string> Marks = new Dictionary<string, string>();
 			/// <summary>Parts the game had news for, but which were edited in Sanctum.</summary>
 			public readonly List<string> Kept = new List<string>();
 		}
 
 		/// <summary>
-		/// Brings a card up to date. A part that was edited in Sanctum since it was last sent stays
-		/// as it is, and so does one that was deleted there.
+		/// Brings a card up to date, and the history with it. A part that was edited or deleted in
+		/// Sanctum stays as it is, even while the game happens to say the same. Writing back what
+		/// was last sent makes it the game's again.
 		/// </summary>
-		public Changes Update(JsonObject card, IReadOnlyDictionary<string, string> before)
+		public Changes Update(JsonObject card, CardHistory history)
 		{
 			Changes changes = new Changes();
-			foreach (string part in order.Concat(before.Keys).Distinct().Where(p => p != PicturePart).ToList())
+			JsonObject extensions = Inner(Inner(card, "data"), "extensions");
+			int revision = CardHistory.RevisionOf((extensions[Extension] as JsonObject)?[Revision], history.Revision)
+				?? history.Revision;
+			Dictionary<string, string> marks = new Dictionary<string, string>();
+			foreach (string part in order.Union(history.Parts))
 			{
 				JsonNode value = this[part];
-				JsonNode now = Read(card, part);
-				string news = Mark(value), current = Mark(now);
-				bool sent = before.TryGetValue(part, out string was);
-				bool untouched = sent ? WasSent(was, current) : IsEmpty(now);
-				if (sent && !untouched && IsEmpty(now) && value == null)
-				{
-					// Deleted in Sanctum, and the game has nothing for it right now. Remember that.
-					changes.Marks[part] = was;
-				}
-				else if (untouched || current == news)
-				{
-					if (current != news)
-					{
-						Write(card, part, value);
-						changes.Any = true;
-					}
-					if (value != null)
-						changes.Marks[part] = Newer(news, was);
-				}
-				else
-				{
-					if (sent)
-						changes.Marks[part] = was;
-					if (value != null && !IsNewest(was, news))
-						changes.Kept.Add(part);
-				}
+				string news = Mark(value), now = Mark(Read(card, part)), sent = history.At(part, revision);
+				bool edited = now != sent;
+				marks[part] = edited || !CanTell(part) ? sent : news;
+				if (edited && value != null && news != now && news != sent)
+					changes.Kept.Add(part);
+				if (marks[part] == now || edited)
+					continue;
+				Write(card, part, value);
+				changes.Any = true;
+			}
+			if (changes.Any)
+			{
+				history.Add(marks);
+				extensions[Extension] = new JsonObject { [Revision] = history.Revision };
 			}
 			return changes;
 		}
+
+		/// <summary>
+		/// False for what may be missing or wrong only because something couldn't be read. The
+		/// description would lack lines then.
+		/// </summary>
+		private bool CanTell(string part) => part == "name" ? !StandInName
+			: !Incomplete || (this[part] != null && part != "description");
 
 		private static JsonNode Read(JsonObject card, string part)
 		{
@@ -213,23 +225,28 @@ namespace SanctumBridge
 			if (part.StartsWith(Field))
 				return (sanctum?["fields"] as JsonObject)?[part.Substring(Field.Length)];
 			JsonObject field = CustomField(sanctum?["custom_fields"] as JsonArray, part.Substring(Custom.Length));
-			return field == null ? null
+			return field == null || IsEmpty(field["value"]) ? null
 				: new JsonObject { ["type"] = field["type"]?.DeepClone(), ["value"] = field["value"]?.DeepClone() };
 		}
 
-		/// <summary>Writes one part. Without a value, a field is emptied and a custom field taken out.</summary>
+		/// <summary>
+		/// Writes one part, or empties it. A custom field stays then, with its title and its place
+		/// in the list. Macros that point at it would show up as they are written without it.
+		/// </summary>
 		private void Write(JsonObject card, string part, JsonNode value)
 		{
 			JsonObject data = Inner(card, "data");
 			if (!part.StartsWith(Field) && !part.StartsWith(Custom))
 			{
-				data[part] = value?.DeepClone() ?? "";
+				data[part] = value?.DeepClone() ?? Emptied(data[part]);
 				return;
 			}
 			JsonObject sanctum = Inner(Inner(data, "extensions"), "sanctum");
 			if (part.StartsWith(Field))
 			{
-				Inner(sanctum, "fields")[part.Substring(Field.Length)] = value?.DeepClone() ?? "";
+				JsonObject own = Inner(sanctum, "fields");
+				string name = part.Substring(Field.Length);
+				own[name] = value?.DeepClone() ?? Emptied(own[name]);
 				return;
 			}
 			string key = part.Substring(Custom.Length);
@@ -238,7 +255,8 @@ namespace SanctumBridge
 			JsonObject field = CustomField(list, key);
 			if (value == null)
 			{
-				list.Remove(field);
+				if (field != null)
+					field["value"] = TextOf(field["type"]) == "boolean" ? JsonValue.Create(false) : Emptied(field["value"]);
 				return;
 			}
 			if (field == null)
@@ -247,6 +265,13 @@ namespace SanctumBridge
 			field["type"] = value["type"].DeepClone();
 			field["value"] = value["value"].DeepClone();
 		}
+
+		private static JsonNode Emptied(JsonNode value) => value switch
+		{
+			JsonArray _ => new JsonArray(),
+			JsonValue text when TextOf(text) != null => "",
+			_ => null
+		};
 
 		private static JsonObject Inner(JsonObject outer, string name)
 		{
@@ -266,32 +291,19 @@ namespace SanctumBridge
 			null => true,
 			JsonArray list => list.Count == 0,
 			JsonObject entries => entries.All(e => TextOf(e.Value) == ""),
-			_ => TextOf(value) == ""
+			_ => TextOf(value) == "" || value.GetValueKind() == JsonValueKind.False
 		};
 
 		// ---------- marks ----------
 
-		private const int Remembered = 4;
-
-		/// <summary>
-		/// Puts a new mark before the older ones. Those tell old news from edits: saving a card in
-		/// Sanctum that was already open there before an update brings the old values back, and the
-		/// next update may still replace them.
-		/// </summary>
-		public static string Newer(string mark, string older) => older == null ? mark
-			: string.Join(' ', older.Split(' ').Where(m => m != mark).Prepend(mark).Take(Remembered));
-
-		public static bool WasSent(string marks, string mark) => marks != null && marks.Split(' ').Contains(mark);
-
-		public static bool IsNewest(string marks, string mark) => marks != null && marks.Split(' ')[0] == mark;
-
 		/// <summary>The same for the same value, however it is written down.</summary>
 		private static string Mark(JsonNode value)
 		{
+			if (IsEmpty(value))
+				return CardHistory.Nothing;
 			StringBuilder text = new StringBuilder();
-			if (value != null)
-				using (JsonDocument json = JsonDocument.Parse(value.ToJsonString()))
-					Spell(json.RootElement, text);
+			using (JsonDocument json = JsonDocument.Parse(value.ToJsonString()))
+				Spell(json.RootElement, text);
 			return Hash(Encoding.UTF8.GetBytes(text.ToString()));
 		}
 
