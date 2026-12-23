@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<LangVersion>latest</LangVersion>
+		<Nullable>disable</Nullable>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<AssemblyName>SanctumBridge</AssemblyName>
+		<RootNamespace>SanctumBridge</RootNamespace>
+		<Version>0.1.0</Version>
+		<OutputPath>..\..\1.7\Core\Assemblies\</OutputPath>
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<DebugType>none</DebugType>
+		<GenerateDependencyFile>false</GenerateDependencyFile>
+		<Deterministic>true</Deterministic>
+		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+	</PropertyGroup>
+	<ItemGroup>
+		<!-- Signatures of the game's own assemblies, so this builds without the game. -->
+		<PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.5041" ExcludeAssets="runtime" PrivateAssets="all" />
+		<PackageReference Include="Lib.Harmony" Version="2.4.*" ExcludeAssets="runtime" PrivateAssets="all" />
+	</ItemGroup>
+</Project>
