@@ -8,11 +8,14 @@ Open a pawn's **Bio** tab and click the card button at the top right, next to Ba
 - name, age, sex, kind, xenotype, looks and what they wear
 - backstories, traits, skills and passions, and what they are incapable of
 - faction, ideoligion and role, royal titles, abilities, genes and favorite color
-- the numbers from the info card's Stats tab
+- the records from the info card's Records tab, without the zeros
+- with [RCP] Lovin' installed, every line of a pawn's Lovin' tab as a field of its own (`{{char::lovin_lovers}}`), without the zeros. Only for people who are 18 or older, both biologically and chronologically
 
-What Sanctum has a field for goes there. Everything else becomes a custom field, so you can use it in a card with a macro such as `{{char::shooting_skill}}` or `{{char::stats_combat}}`.
+What Sanctum has a field for goes there. Everything else becomes a custom field, so you can use it in a card with a macro such as `{{char::shooting_skill}}` or `{{char::records_misc}}`.
 
 Send the same pawn again to update its card. Anything you changed or deleted in Sanctum stays that way, and the game tells you what it left alone. When a pawn no longer has something, such as a title, that custom field stays on the card and is empty.
+
+Two kinds of fields are different. The Lovin' fields come off the card, edited or not, when someone is under 18 in the game or on the card. The stats that version 0.2 sent also come off, unless you edited them or use them elsewhere on the card.
 
 ## Setup
 

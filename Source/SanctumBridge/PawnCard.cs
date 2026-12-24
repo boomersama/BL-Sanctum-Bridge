@@ -51,7 +51,9 @@ namespace SanctumBridge
 			Part("skills", Skills);
 			Part("abilities", Abilities);
 			Part("genes", Genes);
-			Part("stats", Stats);
+			Part("records", Records);
+			Parts.Minor = !LovinTab.IsAdult(pawn);
+			Part("lovin", Lovin);
 			// Sanctum wants a name, whatever the player or a mod did to this one.
 			if (Parts.Name.Length == 0)
 			{
@@ -355,12 +357,44 @@ namespace SanctumBridge
 				&& g.def.endogeneCategory != EndogeneCategory.Melanin).Select(g => g.LabelCap), describe: false);
 		}
 
-		private void Stats()
+		/// <summary>The Records tab of the info card, under the two headings it has there, without the zeros.</summary>
+		private void Records()
 		{
-			foreach ((string heading, string defName, List<KeyValuePair<string, string>> values) in PawnStats.Read(pawn))
+			List<KeyValuePair<string, string>> time = new List<KeyValuePair<string, string>>();
+			List<KeyValuePair<string, string>> misc = new List<KeyValuePair<string, string>>();
+			foreach (RecordDef record in DefDatabase<RecordDef>.AllDefsListForReading.OrderBy(r => r.displayOrder))
 			{
-				string title = "BLSanctumBridge.StatsTitle".Translate(heading);
-				Parts.AddCustom(KeyFor(KeyOf("stats_" + defName.Replace("Pawn", "")), title), title, values);
+				if (record.type == RecordType.Time)
+				{
+					int ticks = pawn.records.GetAsInt(record);
+					if (ticks >= GenTicks.TicksPerRealSecond)
+						time.Add(KeyValuePair.Create(Label(record.LabelCap), ticks.ToStringTicksToPeriod()));
+					continue;
+				}
+				string number = pawn.records.GetValue(record).ToString("0.##");
+				if (number != "0")
+					misc.Add(KeyValuePair.Create(Label(record.LabelCap), number));
+			}
+			AddRecords("records_time", "TimeRecordsCategory", time);
+			AddRecords("records_misc", "MiscRecordsCategory", misc);
+		}
+
+		private void AddRecords(string key, string heading, List<KeyValuePair<string, string>> records)
+		{
+			string title = "BLSanctumBridge.Line".Translate("TabRecords".Translate(), heading.Translate());
+			Parts.AddCustom(KeyFor(key, title), title, records);
+		}
+
+		/// <summary>One field for each line of the Lovin' tab.</summary>
+		private void Lovin()
+		{
+			foreach (LovinTab.Line line in LovinTab.Read(pawn))
+			{
+				string key = KeyFor(line.Key, line.Label);
+				if (line.Value is int number)
+					Parts.AddCustom(key, line.Label, number);
+				else
+					Parts.AddCustom(key, line.Label, Clean((string)line.Value));
 			}
 		}
 
