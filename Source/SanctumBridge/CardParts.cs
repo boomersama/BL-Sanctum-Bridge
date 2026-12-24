@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace SanctumBridge
 {
@@ -26,7 +27,10 @@ namespace SanctumBridge
 
 		private const string Field = "field.";
 		private const string Custom = "custom.";
+		/// <summary>Fields that version 0.2 sent. An update takes them off the card.</summary>
+		private const string Retired = Custom + "stats_";
 		private const int MaxItems = 200;
+		private static readonly Regex FirstNumber = new Regex("[0-9]+", RegexOptions.CultureInvariant);
 
 		private readonly Dictionary<string, JsonNode> parts = new Dictionary<string, JsonNode>();
 		private readonly List<string> order = new List<string>();
@@ -42,6 +46,14 @@ namespace SanctumBridge
 
 		/// <summary>The name is only there because Sanctum wants one. It never replaces another.</summary>
 		public bool StandInName { get; set; }
+
+		/// <summary>How the keys of fields start that only the card of an adult may have.</summary>
+		public const string AdultsOnly = "lovin_";
+
+		/// <summary>
+		/// Under 18. An update takes the fields for adults off, even when they were edited in Sanctum.
+		/// </summary>
+		public bool Minor { get; set; }
 
 		public string Name => TextOf(this["name"]) ?? "";
 
@@ -188,14 +200,28 @@ namespace SanctumBridge
 			int revision = CardHistory.RevisionOf((extensions[Extension] as JsonObject)?[Revision], history.Revision)
 				?? history.Revision;
 			Dictionary<string, string> marks = new Dictionary<string, string>();
+			bool minor = Minor || SaysMinor(card, history, revision);
+			List<string> removed = minor ? RemoveAdultsOnly(card) : new List<string>();
+			changes.Any = removed.Count > 0;
 			foreach (string part in order.Union(history.Parts))
 			{
+				if (minor && part.StartsWith(Custom + AdultsOnly))
+				{
+					// What was deleted by hand before stays deleted later on, too.
+					marks[part] = removed.Contains(part) ? CardHistory.Nothing : history.At(part, revision);
+					continue;
+				}
 				JsonNode value = this[part];
 				string news = Mark(value), now = Mark(Read(card, part)), sent = history.At(part, revision);
 				bool edited = now != sent;
 				marks[part] = edited || !CanTell(part) ? sent : news;
 				if (edited && value != null && news != now && news != sent)
 					changes.Kept.Add(part);
+				if (value == null && !edited && part.StartsWith(Retired) && RemoveUnused(card, part))
+				{
+					changes.Any = true;
+					continue;
+				}
 				if (marks[part] == now || edited)
 					continue;
 				Write(card, part, value);
@@ -214,7 +240,7 @@ namespace SanctumBridge
 		/// description would lack lines then.
 		/// </summary>
 		private bool CanTell(string part) => part == "name" ? !StandInName
-			: !Incomplete || (this[part] != null && part != "description");
+			: !Incomplete || (this[part] != null && part != "description") || part.StartsWith(Retired);
 
 		private static JsonNode Read(JsonObject card, string part)
 		{
@@ -224,7 +250,7 @@ namespace SanctumBridge
 			JsonObject sanctum = (data?["extensions"] as JsonObject)?["sanctum"] as JsonObject;
 			if (part.StartsWith(Field))
 				return (sanctum?["fields"] as JsonObject)?[part.Substring(Field.Length)];
-			JsonObject field = CustomField(sanctum?["custom_fields"] as JsonArray, part.Substring(Custom.Length));
+			JsonObject field = CustomField(CustomFields(card), part.Substring(Custom.Length));
 			return field == null || IsEmpty(field["value"]) ? null
 				: new JsonObject { ["type"] = field["type"]?.DeepClone(), ["value"] = field["value"]?.DeepClone() };
 		}
@@ -266,6 +292,50 @@ namespace SanctumBridge
 			field["value"] = value["value"].DeepClone();
 		}
 
+		/// <summary>
+		/// Takes a custom field off the card. False when it isn't there, or when the rest of the card
+		/// has its key in it, as a macro would.
+		/// </summary>
+		private static bool RemoveUnused(JsonObject card, string part)
+		{
+			JsonArray list = CustomFields(card);
+			string key = part.Substring(Custom.Length);
+			JsonObject field = CustomField(list, key);
+			if (field == null)
+				return false;
+			int at = list.IndexOf(field);
+			list.RemoveAt(at);
+			if (!card.ToJsonString().Contains(key, StringComparison.OrdinalIgnoreCase))
+				return true;
+			list.Insert(at, field);
+			return false;
+		}
+
+		/// <summary>Takes the fields for adults off the card, and says which there were.</summary>
+		private static List<string> RemoveAdultsOnly(JsonObject card)
+		{
+			JsonArray list = CustomFields(card);
+			List<JsonObject> found = (list ?? new JsonArray()).OfType<JsonObject>()
+				.Where(f => TextOf(f["key"])?.StartsWith(AdultsOnly) == true).ToList();
+			foreach (JsonObject field in found)
+				list.Remove(field);
+			return found.Select(f => Custom + TextOf(f["key"])).ToList();
+		}
+
+		/// <summary>
+		/// Whether the card will say someone is under 18. An age that was written in Sanctum stays,
+		/// so it can differ from the one in the game.
+		/// </summary>
+		private bool SaysMinor(JsonObject card, CardHistory history, int revision) =>
+			new[] { Field + "age", Custom + "chronological_age" }.Any(part =>
+			{
+				JsonNode now = Read(card, part);
+				bool stays = Mark(now) != history.At(part, revision) || !CanTell(part);
+				JsonNode age = stays ? now : this[part];
+				Match number = FirstNumber.Match(((age as JsonObject)?["value"] ?? age)?.ToString().Replace(",", "") ?? "");
+				return number.Success && double.Parse(number.Value, CultureInfo.InvariantCulture) < 18;
+			});
+
 		private static JsonNode Emptied(JsonNode value) => value switch
 		{
 			JsonArray _ => new JsonArray(),
@@ -279,6 +349,9 @@ namespace SanctumBridge
 				outer[name] = inner = new JsonObject();
 			return inner;
 		}
+
+		private static JsonArray CustomFields(JsonObject card) => (((card["data"] as JsonObject)
+			?["extensions"] as JsonObject)?["sanctum"] as JsonObject)?["custom_fields"] as JsonArray;
 
 		private static JsonObject CustomField(JsonArray list, string key) =>
 			list?.OfType<JsonObject>().FirstOrDefault(f => TextOf(f["key"]) == key);

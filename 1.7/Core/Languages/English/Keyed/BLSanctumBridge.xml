@@ -10,7 +10,7 @@
 	<BLSanctumBridge.Failed>Could not send this person to Sanctum. The log has the details.</BLSanctumBridge.Failed>
 	<BLSanctumBridge.Exists>{0} already has a card in Sanctum.</BLSanctumBridge.Exists>
 	<BLSanctumBridge.ExistsNamed>{0} already has a card in Sanctum, named {1}.</BLSanctumBridge.ExistsNamed>
-	<BLSanctumBridge.ExistsUpdate>Updating it brings in the current portrait, bio and stats. Anything you changed or wrote in Sanctum stays.</BLSanctumBridge.ExistsUpdate>
+	<BLSanctumBridge.ExistsUpdate>Updating it brings in the current portrait, bio and records. Anything you changed or wrote in Sanctum stays.</BLSanctumBridge.ExistsUpdate>
 	<BLSanctumBridge.UpdateCard>Update card</BLSanctumBridge.UpdateCard>
 	<BLSanctumBridge.NewCard>Make a new card</BLSanctumBridge.NewCard>
 
@@ -40,7 +40,6 @@
 	<BLSanctumBridge.RaceXenotype>{0} ({1})</BLSanctumBridge.RaceXenotype>
 	<BLSanctumBridge.RoyalTitle>{0} of {1} (honor: {2})</BLSanctumBridge.RoyalTitle>
 	<BLSanctumBridge.SkillTitle>{0} skill</BLSanctumBridge.SkillTitle>
-	<BLSanctumBridge.StatsTitle>Stats: {0}</BLSanctumBridge.StatsTitle>
 	<BLSanctumBridge.Suppressed>{0} (suppressed)</BLSanctumBridge.Suppressed>
 	<BLSanctumBridge.LikesColor>the color {0}</BLSanctumBridge.LikesColor>
 	<BLSanctumBridge.Passion.Minor>{0} (interested)</BLSanctumBridge.Passion.Minor>

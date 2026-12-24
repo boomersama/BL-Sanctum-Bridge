@@ -5,7 +5,7 @@
 	<author>boomer</author>
 	<description>Sends your pawns to Sanctum as character cards.
 
-Open a pawn's Bio tab and click the card button at the top right. Sanctum gets the pawn's portrait and everything in the bio: name, age, xenotype, backstories, traits, skills and passions, what they are incapable of, abilities, faction, ideoligion, titles and stats. Send the same pawn again to bring its card up to date. What you changed or deleted in Sanctum stays that way.
+Open a pawn's Bio tab and click the card button at the top right. Sanctum gets the pawn's portrait and everything in the bio: name, age, xenotype, backstories, traits, skills and passions, what they are incapable of, abilities, faction, ideoligion, titles and records. With [RCP] Lovin', the lines of its Lovin' tab go along too, only for people who are 18 or older. Send the same pawn again to bring its card up to date. What you changed or deleted in Sanctum stays that way.
 
 Setup: Sanctum needs the Sanctum Bridge plugin. In Sanctum, open Plugins, paste https://github.com/boomersama/BL-Sanctum-Bridge, choose Install from git and turn it on. Options > Mod settings > [BL] Sanctum Bridge has a connection test.
 

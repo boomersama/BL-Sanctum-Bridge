@@ -21,7 +21,7 @@ namespace SanctumBridge.Tests
 			parts.AddCustom("childhood", "Childhood", childhood);
 			parts.AddCustom("medicine_skill", "Medicine skill", medicine);
 			parts.AddCustom("genes", "Genes", new[] { "Red hair", "{{user}}" });
-			parts.AddCustom("stats_basics", "Stats: Basics", new Dictionary<string, string> { ["Move {speed}"] = "4.6 c/s" });
+			parts.AddCustom("records_misc", "Records: Misc", new Dictionary<string, string> { ["Cells {mined}"] = "46" });
 			parts.AddCustom("unwaveringly_loyal", "Unwaveringly loyal", true);
 			parts.AddText("description", "Age: {{char::age}}\nChildhood: {{char::childhood}}");
 			parts.AddTags("RimWorld");
@@ -48,7 +48,7 @@ namespace SanctumBridge.Tests
 			Assert.Equal("float", (string)Custom(card, "medicine_skill")["type"]);
 			Assert.Equal(12, (double)Custom(card, "medicine_skill")["value"]);
 			Assert.Equal("\\{\\{user\\}\\}", (string)Custom(card, "genes")["value"][1]);
-			Assert.Equal("4.6 c/s", (string)Custom(card, "stats_basics")["value"]["Move speed"]);
+			Assert.Equal("46", (string)Custom(card, "records_misc")["value"]["Cells mined"]);
 			Assert.True((bool)Custom(card, "unwaveringly_loyal")["value"]);
 		}
 
@@ -286,7 +286,7 @@ namespace SanctumBridge.Tests
 			Assert.Equal("", (string)Custom(card, "childhood")["value"]);
 			Assert.Equal("[]", Custom(card, "genes")["value"].ToJsonString());
 			Assert.Null(Custom(card, "medicine_skill")["value"]);
-			Assert.Null(Custom(card, "stats_basics")["value"]);
+			Assert.Null(Custom(card, "records_misc")["value"]);
 			Assert.False((bool)Custom(card, "unwaveringly_loyal")["value"]);
 			Assert.False(next.Update(card, history).Any);
 
@@ -296,10 +296,129 @@ namespace SanctumBridge.Tests
 			Assert.Equal("Vat-grown medic.", (string)Custom(card, "childhood")["value"]);
 			Assert.Equal("Early years", (string)Custom(card, "childhood")["title"]);
 			Assert.Equal(12, (double)Custom(card, "medicine_skill")["value"]);
-			Assert.Equal("4.6 c/s", (string)Custom(card, "stats_basics")["value"]["Move speed"]);
+			Assert.Equal("46", (string)Custom(card, "records_misc")["value"]["Cells mined"]);
 			Assert.True((bool)Custom(card, "unwaveringly_loyal")["value"]);
 			Assert.Equal(2, Custom(card, "genes")["value"].AsArray().Count);
 			Assert.Equal(new[] { "Medicine" }, Sanctum(card)["fields"]["likes"].AsArray().Select(l => (string)l));
+		}
+
+		/// <summary>Version 0.2 sent stats. Emptying them would leave a row of empty fields on every card.</summary>
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void TakesOldStatsOffTheCard(bool incomplete)
+		{
+			CardParts old = Vera();
+			foreach (string name in new[] { "basics", "combat", "social", "work" })
+				old.AddCustom("stats_" + name, "Stats: " + name, new Dictionary<string, string> { ["Speed"] = "4.6" });
+			JsonObject card = Stored(old.ToCard()), before = Stored(card);
+			CardHistory history = Sent(old.History());
+			Custom(card, "stats_combat")["value"]["Speed"] = "Mine";
+			card["data"]["scenario"] = "Social: {{char:: Stats_Social }}";
+			CardParts next = Vera();
+			next.Incomplete = incomplete;
+			CardParts.Changes changes = next.Update(card, history);
+			Assert.True(changes.Any);
+			Assert.Empty(changes.Kept);
+			Assert.Null(Custom(card, "stats_basics"));
+			Assert.Null(Custom(card, "stats_work"));
+			Assert.Equal("Mine", (string)Custom(card, "stats_combat")["value"]["Speed"]);
+			Assert.Null(Custom(card, "stats_social")["value"]);
+			Assert.Equal("46", (string)Custom(card, "records_misc")["value"]["Cells mined"]);
+			Assert.False(next.Update(card, Sent(history)).Any);
+
+			// The empty one goes once nothing uses it.
+			card["data"]["scenario"] = "";
+			Assert.True(next.Update(card, Sent(history)).Any);
+			Assert.Null(Custom(card, "stats_social"));
+
+			// An editor that was open all along brings them back once more.
+			Assert.True(next.Update(before, Sent(history)).Any);
+			Assert.Null(Custom(before, "stats_basics"));
+			Assert.Null(Custom(before, "stats_combat"));
+		}
+
+		private static CardParts Grown(int lovers)
+		{
+			CardParts parts = Vera();
+			parts.AddCustom("lovin_lovers", "Different lovers", lovers);
+			parts.AddCustom("lovin_attracted_to", "Attracted to", "men");
+			return parts;
+		}
+
+		/// <summary>Someone who is under 18 again, whatever became of these fields in the meantime.</summary>
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void TakesOffWhatACardMustNotHave(bool incomplete)
+		{
+			JsonObject card = Stored(Grown(3).ToCard()), before = Stored(card);
+			CardHistory history = Sent(Grown(3).History());
+			Custom(card, "lovin_lovers")["value"] = 9;
+			card["data"]["scenario"] = "{{char::lovin_lovers}}";
+			Vera().Update(card, history);
+			Assert.Equal(9, (int)Custom(card, "lovin_lovers")["value"]);
+			Assert.Equal("", (string)Custom(card, "lovin_attracted_to")["value"]);
+
+			CardParts young = Vera(age: "17");
+			young.Minor = true;
+			young.Incomplete = incomplete;
+			foreach (JsonObject any in new[] { card, before })
+			{
+				CardParts.Changes changes = young.Update(any, history);
+				Assert.True(changes.Any);
+				Assert.Empty(changes.Kept);
+				Assert.DoesNotContain("\"lovin_", any.ToJsonString());
+				Assert.Equal("17", Age(any));
+				Assert.Equal("Vat-grown medic.", (string)Custom(any, "childhood")["value"]);
+				Assert.False(young.Update(any, Sent(history)).Any);
+			}
+
+			// And 18 once more.
+			Assert.Empty(Grown(4).Update(card, history).Kept);
+			Assert.Equal(4, (double)Custom(card, "lovin_lovers")["value"]);
+
+			// Also without a history.
+			young.Update(card, new CardHistory());
+			Assert.DoesNotContain("\"lovin_", card.ToJsonString());
+		}
+
+		/// <summary>The game says 34, but an age that was written in Sanctum stays on the card.</summary>
+		[Theory]
+		[InlineData("15", null, true)]
+		[InlineData("about 16 years", null, true)]
+		[InlineData("34", "5", true)]
+		[InlineData("18", "1,200", false)]
+		[InlineData("", null, false)]
+		public void GoesByTheAgeOnTheCard(string age, string chronological, bool minor)
+		{
+			CardParts first = With(Vera(), "chronological_age", "112"), next = With(Grown(3), "chronological_age", "113");
+			foreach (CardParts sent in new[] { first, next })
+			{
+				JsonObject card = Stored(sent.ToCard());
+				CardHistory history = Sent(sent.History());
+				Sanctum(card)["fields"]["age"] = age;
+				if (chronological != null)
+					Custom(card, "chronological_age")["value"] = chronological;
+				next.Update(card, history);
+				Assert.Equal(age, Age(card));
+				Assert.Equal(!minor, card.ToJsonString().Contains("\"lovin_"));
+			}
+		}
+
+		[Fact]
+		public void WhatWasDeletedStaysDeletedAfterBeingUnder18()
+		{
+			JsonObject card = Stored(Grown(3).ToCard());
+			CardHistory history = Sent(Grown(3).History());
+			Sanctum(card)["custom_fields"].AsArray().Remove(Custom(card, "lovin_attracted_to"));
+			CardParts young = Vera(age: "17");
+			young.Minor = true;
+			young.Update(card, history);
+			Assert.Null(Custom(card, "lovin_lovers"));
+			Grown(4).Update(card, history);
+			Assert.Equal(4, (double)Custom(card, "lovin_lovers")["value"]);
+			Assert.Null(Custom(card, "lovin_attracted_to"));
 		}
 
 		[Fact]
