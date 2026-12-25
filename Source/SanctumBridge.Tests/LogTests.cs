@@ -511,13 +511,20 @@ namespace SanctumBridge.Tests
 			sent = await Send(Vera("37", 3), Existing.Update);
 			Assert.Equal((Outcome.Updated, "37", "35"), (sent.Outcome, Age("vera-persona"), Age("vera-copy")));
 			Assert.Equal(("vera-persona", "personas"), ((string)Link["card"], (string)Link["kind"]));
-			Assert.Null(sanctum.Storage["marks:card-0"]);
+			// It could come back from an export.
+			Assert.Equal("card-0", (string)Link["was"]);
+			Assert.NotNull(sanctum.Storage["marks:card-0"]);
 			Delete("vera-copy");
 			Copy("vera-persona", "vera-again", persona: false);
 			Delete("vera-persona");
 			await Send(Vera("38", 3), Existing.Update);
 			Assert.Equal(("38", "characters"), (Age("vera-again"), (string)Link["kind"]));
 			Assert.Single(sanctum.Cards);
+			Assert.Equal("vera-persona", (string)Link["was"]);
+			Assert.Null(sanctum.Storage["marks:card-0"]);
+			await Send(Vera("38", 3), Existing.New);
+			Assert.Null(Link["was"]);
+			Assert.Null(sanctum.Storage["marks:vera-persona"]);
 		}
 
 		/// <summary>The game asks by the name of what is left, whatever was made of it.</summary>
@@ -756,10 +763,14 @@ namespace SanctumBridge.Tests
 		private void Export(string id)
 		{
 			JsonObject data = sanctum.Cards[id]["data"].AsObject();
-			JsonObject all = data["character_book"] as JsonObject ?? new JsonObject { ["entries"] = new JsonArray() };
+			// The first of them gives it all that isn't an entry.
+			JsonObject all = data["character_book"] as JsonObject;
 			foreach (string book in Books(id).Split(' ', StringSplitOptions.RemoveEmptyEntries))
-				foreach (JsonNode entry in sanctum.Books[book]["entries"].AsArray())
-					all["entries"].AsArray().Add(entry.DeepClone());
+				if (all == null)
+					all = sanctum.Books[book].DeepClone().AsObject();
+				else
+					foreach (JsonNode entry in sanctum.Books[book]["entries"].AsArray())
+						all["entries"].AsArray().Add(entry.DeepClone());
 			data["character_book"] = all;
 			data["extensions"]["sanctum"].AsObject().Remove("lorebooks");
 		}
@@ -799,6 +810,7 @@ namespace SanctumBridge.Tests
 			sanctum.Cards["variant"]["data"]["name"] = "Vera (copy)";
 			await Send(Vera("35"), Existing.Update);
 			Copy("card-0", "back", persona: false);
+			Export("back");
 			Delete("card-0");
 			Assert.Equal(2, (await Send(Vera("36"), Existing.Update)).Cards);
 			Assert.Equal(("36", "36", "34"), (Age("persona"), Age("back"), Age("variant")));
@@ -806,6 +818,150 @@ namespace SanctumBridge.Tests
 			Assert.Equal(("37", "37", "34"), (Age("persona"), Age("back"), Age("variant")));
 			Copy("back", "second");
 			Assert.Equal(3, (await Send(Vera("38"), Existing.Update)).Cards);
+		}
+
+		/// <summary>The card itself was deleted for a while, and its persona went on.</summary>
+		[Fact]
+		public async Task AnImportedCardIsUpdatedNextToItsPersonaLaterOnToo()
+		{
+			await Send(Vera(), log: Log(100, Event("a", 10)));
+			await Send(Vera("35", 2), Existing.Update);
+			Copy("card-0", "persona");
+			await Send(Vera("36", 3), Existing.Update);
+			Copy("card-0", "file", persona: false);
+			Export("file");
+			JsonObject file = sanctum.Cards["file"];
+			file["data"]["nickname"] = "Vee";
+			Delete("file");
+			Delete("card-0");
+			await Send(Vera("37", 4), Existing.Update);
+			await Send(Vera("38", 5), Existing.Update);
+			Assert.Equal("personas", (string)Link["kind"]);
+
+			sanctum.Cards["back"] = file;
+			sanctum.Pictures["back"] = FakeSanctum.Png(3);
+			Sent sent = await Send(Vera("39", 6), Existing.Update, Log(100, Event("a", 10), Event("b", 20)));
+			Assert.Equal((2, 1, false), (sent.Cards, sent.Events, sent.Beside));
+			Assert.Equal(("39", "39"), (Age("persona"), Age("back")));
+			Assert.Equal("Vee", (string)sanctum.Cards["back"]["data"]["nickname"]);
+			Assert.Equal(("book-0", ""), (Books("back"), Embedded("back")));
+			Assert.Equal(FakeSanctum.Png(6), sanctum.Pictures["back"]);
+			Assert.Equal(("back", "characters"), ((string)Link["card"], (string)Link["kind"]));
+			Assert.Null(Link["was"]);
+			Assert.Null(sanctum.Storage["marks:card-0"]);
+		}
+
+		/// <summary>A duplicate only has a link to the log, so it never was in a file.</summary>
+		[Fact]
+		public async Task ADuplicateWithTheSameNameIsNoImportedCard()
+		{
+			await Send(Vera(), log: Log(100, Event("a", 10)));
+			Copy("card-0", "persona");
+			await Send(Vera("35"), Existing.Update);
+			Copy("card-0", "variant", persona: false);
+			Delete("card-0");
+			Assert.Equal(1, (await Send(Vera("36", 2), Existing.Update)).Cards);
+			Assert.Equal(("36", "35"), (Age("persona"), Age("variant")));
+			Assert.Equal(FakeSanctum.Png(1), sanctum.Pictures["variant"]);
+
+			// The one that was in a file is next to it.
+			Copy("variant", "back", persona: false);
+			Export("back");
+			Assert.Equal(2, (await Send(Vera("37"), Existing.Update)).Cards);
+			Assert.Equal(("37", "37", "35"), (Age("persona"), Age("back"), Age("variant")));
+		}
+
+		/// <summary>What someone does with the log in the card counts, although the library has it too.</summary>
+		[Fact]
+		public async Task WhatWasDeletedInAnImportedCardStaysAway()
+		{
+			LogEvents All(params LogEvent[] more) => Log(100, new[] { Event("a", 10), Event("b", 20), Event("c", 30), Event("d", 40) }
+				.Concat(more).ToArray());
+			await Send(Vera(), log: All());
+			JsonArray library = sanctum.Books["book-0"]["entries"].AsArray();
+			JsonNode In(JsonNode book, string id) => book["entries"].AsArray().SingleOrDefault(e => ((string)e["content"]).Contains("(" + id + ")"));
+			// Edited in the library, before the export.
+			In(sanctum.Books["book-0"], "d")["comment"] = "first";
+			Export("card-0");
+			JsonNode own = sanctum.Cards["card-0"]["data"]["character_book"];
+			own["entries"].AsArray().Remove(In(own, "a"));
+			In(own, "b")["enabled"] = false;
+
+			await Send(Vera("35"), Existing.Update, All(Event("e", 50)));
+			Assert.Equal(("book-0", ""), (Books("card-0"), Embedded("card-0")));
+			void Check()
+			{
+				JsonNode book = sanctum.Books["book-0"];
+				Assert.Null(In(book, "a"));
+				Assert.False((bool)In(book, "b")["enabled"]);
+				Assert.True((bool)In(book, "c")["enabled"]);
+				Assert.Equal("first", (string)In(book, "d")["comment"]);
+			}
+			Check();
+			Assert.NotNull(In(sanctum.Books["book-0"], "e"));
+			await Send(Vera("36"), Existing.Update, All(Event("e", 50), Event("f", 60)));
+			Check();
+			Assert.Equal(4, (int)Link["log"]["count"] - 1);
+		}
+
+		/// <summary>The library's log can only take the place of what it has.</summary>
+		[Fact]
+		public async Task AnImportedCardKeepsWhatTheLibraryDoesNotHave()
+		{
+			await Send(Vera(), log: Log(100, Event("a", 10), Event("b", 20)));
+			CardParts kit = new CardParts();
+			kit.AddLabel("name", "Kit");
+			await Bridge.Send(sanctum.Port, kit, Log(100, Event("b", 20), Event("k", 30)), "rw-kit", "New Hope", Existing.New);
+			// Kit's log on Vera's card, too. Then the card comes back.
+			sanctum.Cards["card-0"]["data"]["extensions"]["sanctum"]["lorebooks"] = new JsonArray("book-0", "book-1");
+			Export("card-0");
+			await Send(Vera("35"), Existing.Update, Log(100, Event("a", 10), Event("b", 20)));
+			Assert.Equal("book-0", Books("card-0"));
+			Assert.Contains("(k)", Embedded("card-0") + sanctum.Cards["card-0"]["data"]["character_book"].ToJsonString());
+			Assert.Single(sanctum.Cards["card-0"]["data"]["character_book"]["entries"].AsArray());
+
+			// The lorebook is gone, and a new log starts with what the game still knows.
+			await Send(Vera("35"), Existing.New, Log(100, Event("a", 10), Event("b", 20)));
+			string card = (string)Link["card"], book = (string)Link["book"];
+			Export(card);
+			sanctum.Books.Remove(book);
+			await Send(Vera("36"), Existing.Update, Log(100, Event("c", 30)));
+			Link.AsObject().Remove("book");
+			await Send(Vera("37"), Existing.Update, Log(100, Event("c", 30)));
+			await Send(Vera("38"), Existing.Update, Log(100, Event("c", 30)));
+			string own = sanctum.Cards[card]["data"]["character_book"].ToJsonString();
+			Assert.Contains("(a)", own);
+			Assert.Contains("(b)", own);
+			Assert.Equal((string)Link["book"], Books(card));
+		}
+
+		/// <summary>The editor shows an imported card without a lorebook, so that is easily done.</summary>
+		[Fact]
+		public async Task AnImportedCardThatWasLinkedByHandHasTheLogOnce()
+		{
+			await Send(Vera(), log: Log(100, Event("a", 10), Event("b", 20)));
+			Export("card-0");
+			sanctum.Cards["card-0"]["data"]["extensions"]["sanctum"]["lorebooks"] = new JsonArray("mine", "book-0");
+			await Send(Vera("35"), Existing.Update, Log(100, Event("a", 10), Event("b", 20)));
+			Assert.Equal(("mine book-0", ""), (Books("card-0"), Embedded("card-0")));
+		}
+
+		/// <summary>A file has the picture, but not the images beside it.</summary>
+		[Fact]
+		public async Task APictureChosenInSanctumStaysOnAnImportedCard()
+		{
+			await Send(Vera(picture: 1), log: Log(100, Event("a", 10)));
+			await Send(Vera(picture: 2), Existing.Update);
+			sanctum.Pictures["card-0"] = FakeSanctum.Png(1);
+			Assert.True((await Send(Vera(picture: 3), Existing.Update)).Beside);
+			Copy("card-0", "back", persona: false);
+			Export("back");
+			sanctum.Cards["back"]["data"].AsObject().Remove("assets");
+			Delete("card-0");
+			Sent sent = await Send(Vera(picture: 4), Existing.Update);
+			Assert.Equal((1, "back"), (sent.Cards, (string)Link["card"]));
+			Assert.Equal(FakeSanctum.Png(1), sanctum.Pictures["back"]);
+			Assert.Equal(new[] { "picture" }, sent.Kept);
 		}
 
 		[Fact]

@@ -73,6 +73,8 @@ namespace SanctumBridge
 			public string Kind, Id;
 			public JsonObject Card;
 			public CardHistory History;
+			/// <summary>Whether the card has to be saved, whatever the update does.</summary>
+			public bool Changed;
 		}
 
 		private Bridge(int port, CardParts parts, LogEvents log, string source, string colony)
@@ -122,8 +124,8 @@ namespace SanctumBridge
 			link["at"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 			await Remember();
 			if (unlinked)
-				foreach (Target card in cards)
-					await sanctum.Store(Marks + card.Id, null);
+				foreach (string id in cards.Select(c => c.Id).Append(Id("was")).Where(id => id != null))
+					await sanctum.Store(Marks + id, null);
 			return sent;
 		}
 
@@ -216,41 +218,49 @@ namespace SanctumBridge
 		/// <summary>
 		/// Which cards that share the pawn's id were made from the pawn's own card: a character that
 		/// became a persona, or the other way around. Or it is that card, back from an export after it
-		/// was deleted. Not what was made with "Duplicate", or from a duplicate: that is the reader's,
-		/// and only its name tells.
+		/// was deleted: then it has the log in it. Not what was made with "Duplicate", or from a
+		/// duplicate: that is the reader's, and only its name tells.
 		/// </summary>
 		/// <param name="names">What the pawn and its cards are called.</param>
 		/// <param name="any">Whether there is one already.</param>
 		private async Task<List<Target>> Made(List<Target> others, string kind, List<string> names, bool any)
 		{
-			bool isBack = kind == KindOf(link);
-			List<Target> named = others.Where(c => (isBack || CardParts.IsOtherKind(c.Card, kind))
-				&& names.Contains(CardParts.NameOf(c.Card))).ToList();
+			if (others.Count == 0)
+				return others;
+			List<Target> named = others.Where(c => names.Contains(CardParts.NameOf(c.Card))).ToList();
 			others = others.Where(c => CardParts.IsOtherKind(c.Card, kind)).ToList();
-			if (any || named.Count > 0 || others.Count != 1 || CardParts.IsDuplicate(others[0].Card))
-				return named;
+			List<Target> made = named.Where(others.Contains).ToList();
+			if (!any && made.Count == 0)
+			{
+				JsonObject library = Id("book") is { } book ? await sanctum.Book(book) : null;
+				made.AddRange(named.Where(c => CardParts.IsBack(c.Card, library)).Take(1));
+			}
+			if (any || made.Count > 0 || others.Count != 1 || CardParts.IsDuplicate(others[0].Card))
+				return made;
 			// It got another name before its first update. Unless it is a persona of a duplicate, with that name.
 			string name = CardParts.NameOf(others[0].Card);
 			foreach (string id in await sanctum.CardsWith(OtherThan(kind), Id("id")))
 				if (id != Id("card") && await Get(OtherThan(kind), id) is { } card && CardParts.NameOf(card.Card) == name)
-					return named;
+					return made;
 			return others;
 		}
 
 		/// <summary>Gets the cards ready for the same update.</summary>
 		private async Task Join(List<Target> cards)
 		{
-			string before = Id("card");
+			string before = Id("card"), was = Id("was"), kind = KindOf(link);
 			foreach (Target card in cards)
 			{
 				JsonNode history = await sanctum.Stored(Marks + card.Id);
 				if (history == null && card.Id != before)
 				{
 					// It was copied with everything on it, so what was sent to the other counts for it too.
-					history = await sanctum.Stored(Marks + before);
-					card.History = CardHistory.From(history);
+					// One that is back after a copy went on without it has its own.
+					if (was != null && card.Kind != kind && !CardParts.IsOtherKind(card.Card, card.Kind))
+						history = await sanctum.Stored(Marks + was);
+					card.History = CardHistory.From(history ?? await sanctum.Stored(Marks + before));
 					// That can be a while ago. With the image, it was given another picture since.
-					if (!CardParts.HasImage(card.Card))
+					if (!CardParts.HadImage(card.Card))
 						card.History.TakeOlder();
 					await Remember(card);
 				}
@@ -261,15 +271,21 @@ namespace SanctumBridge
 			link["kind"] = cards[0].Kind;
 			link["id"] = Id("id") ?? NewId();
 			link["copies"] = new JsonArray(cards.Skip(1).Select(c => (JsonNode)c.Id).ToArray());
+			// For when it comes back: all that is left are copies of the other kind.
+			string gone = cards.All(c => c.Kind != kind) ? before : cards.All(c => c.Kind == kind) ? was : null;
+			link.Remove("was");
+			if (gone != null)
+				link["was"] = gone;
 			await Remember();
-			if (cards.All(c => c.Id != before))
-				await sanctum.Store(Marks + before, null);
+			foreach (string id in new[] { before, was })
+				if (id != null && id != gone && cards.All(c => c.Id != id))
+					await sanctum.Store(Marks + id, null);
 		}
 
 		/// <summary>A new character. The ones there were go on without the bridge.</summary>
 		private async Task<Target> Create()
 		{
-			List<string> before = Copies.Append(Id("card")).Where(id => id != null).ToList();
+			List<string> before = Copies.Append(Id("card")).Append(Id("was")).Where(id => id != null).ToList();
 			Target card = new Target
 			{
 				Kind = SanctumClient.Characters,
@@ -319,8 +335,14 @@ namespace SanctumBridge
 			LogBook.Changes changes = new LogBook.Changes();
 			if (book != null)
 			{
+				bool taken = false;
+				foreach (Target card in cards)
+				{
+					card.Changed = CardParts.TakeBack(card.Card, id, book, out bool changed);
+					taken |= changed;
+				}
 				changes = LogBook.Update(book, log, minors);
-				if (changes.Any)
+				if (changes.Any || taken)
 					await sanctum.SaveBook(id, book);
 			}
 			else if (log != null && (id == null || sent.Outcome == Outcome.Created))
@@ -411,10 +433,8 @@ namespace SanctumBridge
 		private async Task Update(Target card, Sent sent)
 		{
 			CardHistory history = card.History;
-			// This says nothing about a log when its lorebook is gone, and then the card keeps its own.
-			bool taken = link["log"] != null && CardParts.TakeBack(card.Card, Id("book"));
 			CardParts.Changes changes = parts.Update(card.Card, history, card.Kind, Text("id"), Id("book"));
-			// What was edited in there, or all of it when the lorebook is gone.
+			// What was edited in there, or all of it when the lorebook in the library is gone.
 			bool cleaned = CardParts.BookIn(card.Card) is { } own && LogBook.Update(own, null, minors).Any;
 			string now = null;
 			bool beside = false;
@@ -440,7 +460,7 @@ namespace SanctumBridge
 			}
 			if (changes.Any)
 				await Remember(card);
-			if (changes.Any || beside || cleaned || taken)
+			if (changes.Any || beside || cleaned || card.Changed)
 				await sanctum.Save(card.Kind, card.Id, card.Card);
 			if (beside)
 			{

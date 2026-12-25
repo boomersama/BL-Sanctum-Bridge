@@ -291,15 +291,21 @@ namespace SanctumBridge
 		/// links off. When that card is back, it has the log as it was then. This gives it the log in
 		/// the library again. False when it isn't such a card.
 		/// </summary>
-		public static bool TakeBack(JsonObject card, string book)
+		/// <param name="changed">Whether the library's book has to be saved.</param>
+		public static bool TakeBack(JsonObject card, string book, JsonObject library, out bool changed)
 		{
-			if (!(BookIn(card) is { } own) || Uses(card, book) || !LogBook.TakeOut(own))
+			changed = false;
+			if (!(BookIn(card) is { } own) || !LogBook.TakeOut(own, library, out changed))
 				return false;
 			if ((own["entries"] as JsonArray).Count == 0)
 				(card["data"] as JsonObject).Remove("character_book");
 			AddBook(card, book);
 			return true;
 		}
+
+		/// <summary>Whether that is a card that is back, with something from the pawn's log in it.</summary>
+		public static bool IsBack(JsonObject card, JsonObject library) =>
+			BookIn(card) is { } own && LogBook.HasCopy(own, library);
 
 		private static void AddBook(JsonObject card, string book)
 		{
@@ -317,6 +323,9 @@ namespace SanctumBridge
 
 		/// <summary>Whether the card has the portrait in its set of images.</summary>
 		public static bool HasImage(JsonObject card) => Images(card).Any(IsOurs);
+
+		/// <summary>The same, also after it was taken off, or the card was exported without it.</summary>
+		public static bool HadImage(JsonObject card) => HasImage(card) || Ours(card)?[Image] != null;
 
 		/// <summary>
 		/// Puts the portrait in the card's set of images. False when there is another picture in its

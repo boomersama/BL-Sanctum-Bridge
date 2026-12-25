@@ -85,7 +85,7 @@ namespace SanctumBridge
 				book["entries"] = entries = new JsonArray();
 			}
 			JsonObject ours = (book["extensions"] as JsonObject)?[Extension] as JsonObject;
-			List<string> sent = (CardParts.TextOf(ours?["sent"]) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+			List<string> sent = SentOf(book).ToList();
 			HashSet<string> before = entries.OfType<JsonObject>().Select(EventOf).Where(id => id != null).ToHashSet();
 			foreach (JsonObject entry in entries.OfType<JsonObject>()
 				.Where(e => IsSet(About(e), "adults") && People(e).Any(minors.Contains)).ToList())
@@ -174,22 +174,71 @@ namespace SanctumBridge
 		}
 
 		/// <summary>
-		/// Takes the log out of a book, for a card that uses the one in the library again. What was
-		/// edited in this one stays, and is the one that is told. False when there was nothing to take.
+		/// Whether a card's own book has something from a pawn's log, as it was sent: the card was
+		/// exported. Without the log in the library, any log will do.
 		/// </summary>
-		public static bool TakeOut(JsonObject book)
+		public static bool HasCopy(JsonObject own, JsonObject library)
 		{
-			if (!(book["entries"] is JsonArray entries))
+			HashSet<string> known = library == null ? null : KnownIn(library);
+			return EntriesOf(own).Any(e => EventOf(e) is string id && id != Today && known?.Contains(id) != false && IsAsSent(e));
+		}
+
+		/// <summary>
+		/// Takes a pawn's log out of a card's own book, for a card that uses the one in the library
+		/// again. What was edited in the card stays there, and is what is told. What was deleted or
+		/// switched off in the card, is in the library from now on. False when there was nothing to take.
+		/// </summary>
+		/// <param name="changed">Whether that changed the library's book.</param>
+		public static bool TakeOut(JsonObject own, JsonObject library, out bool changed)
+		{
+			changed = false;
+			if (!HasCopy(own, library))
 				return false;
-			ILookup<bool, JsonObject> ours = entries.OfType<JsonObject>().Where(e => EventOf(e) != null).ToLookup(IsAsSent);
-			if (!ours[true].Any())
-				return false;
-			foreach (JsonObject entry in ours[true])
-				entries.Remove(entry);
-			foreach (JsonObject entry in ours[false])
-				Extensions(entry)["group_override"] = true;
+			JsonArray entries = own["entries"] as JsonArray, all = library["entries"] as JsonArray;
+			HashSet<string> known = KnownIn(library), still = EntriesOf(own).Select(EventOf).ToHashSet();
+			Dictionary<string, JsonObject> there = EntriesOf(library).Where(e => EventOf(e) != null).GroupBy(EventOf)
+				.ToDictionary(e => e.Key, e => e.First());
+			foreach (string id in SentOf(own).Where(id => id != Today && !still.Contains(id)))
+				if (there.TryGetValue(id, out JsonObject deleted) && IsAsSent(deleted))
+					changed |= all.Remove(deleted);
+			// Only this once: what is taken out here isn't deleted.
+			((own["extensions"] as JsonObject)?[Extension] as JsonObject)?.Remove("sent");
+			foreach (JsonObject entry in EntriesOf(own).Where(e => EventOf(e) is string id && known.Contains(id)).ToList())
+			{
+				there.TryGetValue(EventOf(entry), out JsonObject same);
+				bool switched = IsOnlySwitched(entry);
+				if (switched && same != null && IsAsSent(same) && IsSet(same, "enabled") != IsSet(entry, "enabled"))
+				{
+					same["enabled"] = IsSet(entry, "enabled");
+					changed = true;
+				}
+				// The same edit in both was made in the library, before the export.
+				if (switched || IsAsSent(entry) || same != null && Mark(same) == Mark(entry))
+					entries.Remove(entry);
+				else
+					Extensions(entry)["group_override"] = true;
+			}
 			return true;
 		}
+
+		/// <summary>Whether an entry is as it was sent, but for being switched on or off.</summary>
+		private static bool IsOnlySwitched(JsonObject entry)
+		{
+			JsonObject other = entry.DeepClone().AsObject();
+			other["enabled"] = !IsSet(entry, "enabled");
+			return IsAsSent(other);
+		}
+
+		/// <summary>The events that were sent to a book, also those that were deleted in Sanctum.</summary>
+		private static string[] SentOf(JsonObject book) =>
+			(CardParts.TextOf(((book["extensions"] as JsonObject)?[Extension] as JsonObject)?["sent"]) ?? "")
+				.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+		private static HashSet<string> KnownIn(JsonObject book) =>
+			EntriesOf(book).Select(EventOf).Where(id => id != null).Concat(SentOf(book)).ToHashSet();
+
+		private static IEnumerable<JsonObject> EntriesOf(JsonObject book) =>
+			(book?["entries"] as JsonArray ?? new JsonArray()).OfType<JsonObject>();
 
 		/// <summary>What the plugin's page shows of a book: how many events it has, and the last few.</summary>
 		public static JsonObject Summary(JsonObject book)
@@ -204,8 +253,7 @@ namespace SanctumBridge
 		}
 
 		/// <summary>Who was part of what a book has for adults.</summary>
-		public static IEnumerable<string> PeopleIn(JsonObject book) =>
-			(book?["entries"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().SelectMany(People);
+		public static IEnumerable<string> PeopleIn(JsonObject book) => EntriesOf(book).SelectMany(People);
 
 		/// <summary>The entries that are something that happened.</summary>
 		private static List<JsonObject> Events(JsonArray entries) => entries.OfType<JsonObject>()

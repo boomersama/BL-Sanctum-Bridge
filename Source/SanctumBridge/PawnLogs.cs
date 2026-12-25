@@ -42,6 +42,11 @@ namespace SanctumBridge
 		/// <see cref="BeforeLinesGo"/>.
 		/// </summary>
 		private HashSet<int> told = new HashSet<int>();
+		/// <summary>
+		/// When the last of those battles is over for the game. It doesn't look at the lines that are
+		/// left: until then, whoever fought in one goes on in the same battle.
+		/// </summary>
+		private int toldUntil = -1;
 
 		/// <summary>The game makes one for every save, also for those from before this mod.</summary>
 		public PawnLogs(Game game)
@@ -68,7 +73,7 @@ namespace SanctumBridge
 				all.Begin(pawn);
 			LogEvents log = all.logs[pawn.thingIDNumber].Copy();
 			// What is going on right now, too. The next update has all of it.
-			foreach (Battle battle in Find.BattleLog.Battles.Where(b => !IsOver(b)))
+			foreach (Battle battle in Find.BattleLog.Battles.Where(b => !all.IsOver(b)))
 				all.Read(battle, pawn, log);
 			string name = PawnCard.Label(pawn.LabelShortCap);
 			log.Now = GenTicks.TicksAbs;
@@ -151,8 +156,9 @@ namespace SanctumBridge
 			PawnLogs all = Current.Game?.GetComponent<PawnLogs>();
 			if (all == null || !SanctumBridgeMod.Settings.logs)
 				return;
-			foreach (Battle battle in Find.BattleLog.Battles.Where(b => b.Concerns(gone) && (!IsOver(b) || all.IsNew(b))).ToList())
+			foreach (Battle battle in Find.BattleLog.Battles.Where(b => b.Concerns(gone) && (!all.IsOver(b) || all.IsNew(b))).ToList())
 			{
+				all.toldUntil = Math.Max(all.toldUntil, EndOf(battle));
 				all.Tell(battle);
 				all.goingOn.Add(battle);
 			}
@@ -161,7 +167,11 @@ namespace SanctumBridge
 		private static int EndOf(Battle battle) =>
 			battle.Entries.Count == 0 ? -1 : battle.Entries[0].Tick + Battle.TicksForBattleExit;
 
-		private static bool IsOver(Battle battle) => EndOf(battle) <= GenTicks.TicksAbs;
+		private bool IsOver(Battle battle)
+		{
+			int now = GenTicks.TicksAbs;
+			return EndOf(battle) <= now && (toldUntil <= now || !battle.Entries.Any(e => told.Contains(e.LogID)));
+		}
 
 		private static IEnumerable<Pawn> ConcernsOf(Battle battle) =>
 			battle.Entries.SelectMany(e => e.GetConcerns()).OfType<Pawn>().Distinct();
@@ -201,8 +211,9 @@ namespace SanctumBridge
 				return;
 			List<Pawn> people = others.Append(pawn).Where(p => p.RaceProps.Humanlike).ToList();
 			string text = PawnCard.Clean(entry.ToGameStringFromPOV(pawn));
+			string what = Subjects.Without(others.Append(pawn).SelectMany(AllNamesOf), text);
 			// Everything goes along at any age, but for this. Nobody under 18 is ever part of it.
-			bool sex = IsSex(kind, text), adults = sex || IsRomance(kind, text);
+			bool sex = IsSex(kind, what), adults = sex || IsRomance(kind, what);
 			if (adults && !people.All(p => WasAdult(p, entry.Tick)))
 				return;
 			LogEvent happened = Event(pawn, others, entry.Tick, entry.LogID + "|" + kind.defName, kind.LabelCap, text);
@@ -219,7 +230,7 @@ namespace SanctumBridge
 
 		private static bool IsSex(InteractionDef kind, string text)
 		{
-			// A mod can also change what the game's own interactions say.
+			// The game's own lines can be about it, too, and mods add to them.
 			if (Subjects.IsSex(text) || Subjects.IsSex(NameOf(kind)))
 				return true;
 			ModMetaData mod = IsFromMod(kind) ? kind.modContentPack?.ModMetaData : null;
@@ -227,9 +238,12 @@ namespace SanctumBridge
 				|| mod.Dependencies.Any(d => id.Equals(d.packageId, StringComparison.OrdinalIgnoreCase)));
 		}
 
+		/// <summary>The game's own that are about romance, in any language. Mods give some of them a worker of their own.</summary>
+		private static readonly string[] Romances = { "RomanceAttempt", "MarriageProposal", "Breakup", "WordOfLove" };
+
 		private static bool IsRomance(InteractionDef kind, string text) => kind.Worker is InteractionWorker_RomanceAttempt
 			|| kind.Worker is InteractionWorker_MarriageProposal || kind.Worker is InteractionWorker_Breakup
-			|| IsFromMod(kind) && Subjects.IsRomance(NameOf(kind), text);
+			|| Romances.Contains(kind.defName) || Subjects.IsRomance(IsFromMod(kind) ? NameOf(kind) : "", text);
 
 		private static bool IsFromMod(InteractionDef kind) => kind.modContentPack?.IsOfficialMod != true;
 
@@ -265,8 +279,8 @@ namespace SanctumBridge
 			LogEntry first = lines[0];
 			bool hunt = others.Count > 0 && others.All(IsGame) && !lines.Any(e => IsFallOf(e, pawn))
 				&& !battle.Entries.Any(IsBite);
-			lines = lines.OrderByDescending(e => e is BattleLogEntry_StateTransition).Take(hunt ? MaxHuntLines : MaxLines)
-				.OrderBy(e => lines.IndexOf(e)).ToList();
+			lines = lines.OrderByDescending(e => e is BattleLogEntry_StateTransition).Where(e => CanBeTold(e, pawn))
+				.Take(hunt ? MaxHuntLines : MaxLines).OrderBy(e => lines.IndexOf(e)).ToList();
 			string name;
 			// This draws from the game's dice when the battle has no name yet.
 			Rand.PushState(Gen.HashCombineInt(battle.CreationTimestamp, battle.Entries.Count));
@@ -283,6 +297,29 @@ namespace SanctumBridge
 			happened.Everyday = hunt;
 			Add(log, happened);
 		});
+
+		private static readonly AccessTools.FieldRef<LogEntry_DamageResult, List<BodyPartRecord>> Damaged =
+			AccessTools.FieldRefAccess<LogEntry_DamageResult, List<BodyPartRecord>>("damagedParts");
+		private static readonly AccessTools.FieldRef<BattleLogEntry_StateTransition, BodyPartRecord> Culprit =
+			AccessTools.FieldRefAccess<BattleLogEntry_StateTransition, BodyPartRecord>("culpritTargetPart");
+		private static readonly AccessTools.FieldRef<BattleLogEntry_StateTransition, BodyPartRecord> CulpritHediff =
+			AccessTools.FieldRefAccess<BattleLogEntry_StateTransition, BodyPartRecord>("culpritHediffTargetPart");
+
+		private static IEnumerable<BodyPartRecord> PartsOf(LogEntry entry) => (entry switch
+		{
+			LogEntry_DamageResult hit => Damaged(hit),
+			BattleLogEntry_StateTransition fall => new List<BodyPartRecord> { Culprit(fall), CulpritHediff(fall) },
+			_ => null
+		})?.Where(p => p != null) ?? Enumerable.Empty<BodyPartRecord>();
+
+		/// <summary>
+		/// Mods give everyone private parts, children too. Nobody is told that a child was hit there, or
+		/// did that to someone.
+		/// </summary>
+		private static bool CanBeTold(LogEntry entry, Pawn pawn) =>
+			entry.GetConcerns().OfType<Pawn>().All(p => !p.RaceProps.Humanlike || WasAdult(p, entry.Tick))
+			|| !PartsOf(entry).Any(p => Subjects.IsPrivate(Subjects.WordsOf(p.def.defName)))
+				&& !Subjects.IsPrivate(entry.ToGameStringFromPOV(pawn));
 
 		/// <summary>Insects have a faction of their own.</summary>
 		private static bool IsGame(Pawn pawn) => pawn.RaceProps.Animal && (pawn.Faction == null || pawn.Faction.IsPlayer);
@@ -336,6 +373,10 @@ namespace SanctumBridge
 				yield return PawnCard.Label(name.First);
 		}
 
+		/// <summary>Whatever the log can call someone.</summary>
+		private static IEnumerable<string> AllNamesOf(Pawn pawn) => pawn.Name is NameTriple name
+			? new[] { pawn.LabelShort, name.First, name.Nick, name.Last } : new[] { pawn.LabelShort };
+
 		/// <summary>The same in every save of this world, and says nothing about it.</summary>
 		private static string IdOf(string what) => Convert.ToHexString(SHA256.HashData(
 			Encoding.UTF8.GetBytes(PawnCard.WorldId + "|" + what)), 0, 10).ToLowerInvariant();
@@ -349,6 +390,7 @@ namespace SanctumBridge
 		{
 			Scribe_Values.Look(ref lastEntry, "lastEntry", -1);
 			Scribe_Values.Look(ref lastBattles, "lastBattles", -1);
+			Scribe_Values.Look(ref toldUntil, "toldUntil", -1);
 			if (Scribe.mode != LoadSaveMode.Saving && Scribe.mode != LoadSaveMode.LoadingVars)
 				return;
 			Scribe_Collections.Look(ref told, "told", LookMode.Value);

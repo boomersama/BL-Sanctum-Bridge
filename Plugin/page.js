@@ -1,7 +1,8 @@
 // The plugin's page in Sanctum. The mod keeps what it sent in this plugin's storage:
-//   sent              { [pawn]: { card, kind, id, copies, book, log, name, colony, at } }
+//   sent              { [pawn]: { card, kind, id, copies, was, book, log, name, colony, at } }
 //                       kind    "characters" (also when it's missing) or "personas"
 //                       copies  ids of cards made from it, of the other kind
+//                       was     id of the card that was deleted while its copies went on
 //                       book    id of the lorebook
 //                       log     { count, latest: [title] }, or null: the book was deleted in Sanctum
 //   marks:<card>      hashes of what was sent, to tell your edits from the game's news
@@ -42,7 +43,7 @@ async function unlink(pawn) {
 	const { [pawn]: gone, ...rest } = await read();
 	if (!gone) return;
 	await storage.set('sent', rest);
-	for (const card of [gone.card, ...texts(gone.copies)]) await storage.set(`marks:${card}`, null);
+	for (const card of [...texts([gone.card, gone.was]), ...texts(gone.copies)]) await storage.set(`marks:${card}`, null);
 }
 
 async function newLog(pawn) {

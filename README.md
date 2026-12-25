@@ -54,9 +54,9 @@ The game itself only remembers the last 150 interactions of the whole colony, an
 
 Entries that you edit or delete in Sanctum stay that way. When you go back to an earlier save, the next update takes out what now never happened, except for entries you edited. When an event is in the logs of two people who talk to each other, the entry you edited is the one that is told, from the next update on. If you delete the whole lorebook, it isn't made again until you choose **Start a new log** on the plugin's page, which has that button after the next update.
 
-All of this goes along for people of any age, also what mods add to the log. The one exception is romance and sex: romance attempts, proposals and breakups, everything from [RCP] Lovin', and what goes by its words for other mods, such as a hookup.
+All of this goes along for people of any age, also what mods add to the log. The one exception is romance and sex: romance attempts, proposals and breakups, everything from [RCP] Lovin', and what is about it going by its words, such as a hookup from another mod or an insult about someone's lovers. For the game's other languages, the mod knows the words that the game itself uses for sex.
 
-- It only goes along when everyone in it was 18 or older at the time, and still is, both biologically and chronologically. The rest of a child's log is complete.
+- It only goes along when everyone in it was 18 or older at the time, and still is, both biologically and chronologically. The rest of a child's log is complete, but for one thing: when a mod gives people private parts, a fight doesn't say that a child was hit there.
 - When someone in it is under 18 in the game or on one of their cards, the next update takes it out of the lorebook, edited or not. That includes a card made with **Duplicate**, for as long as it uses the same lorebook. An age that isn't written as a number counts as under 18 here.
 - What is about sex is never in every chat. It only comes up in a chat of two whose cards both say 18 or older. So it stays out of group chats, and of chats where your persona has no age. Around the text of such an entry is the condition that sees to this.
 
@@ -68,7 +68,7 @@ Send the same pawn again to update its card, portrait and log. Anything you chan
 
 **Personas.** A persona that you make from a pawn's card with **Copy to persona** is updated along with it, and keeps being updated when you delete the character. It works the other way around too, with **Copy to character**. A card made with **Duplicate** is yours alone, and the game leaves it as it is. Only when nothing else is left of a pawn, the game asks if you want to go on with that one. Before the first update, only the name tells the two apart. So when you make both a persona and a duplicate right after sending someone, leave the persona its name until you have updated it once.
 
-**Exported cards.** Sanctum puts the log in the file when you export a card. If you delete the card and import that file later on, the next update links it to the log in Sanctum's library again. Entries that you edited in the card stay.
+**Exported cards.** Sanctum puts the log in the file when you export a card. If you delete the card and import that file later on, the next update links it to the log in Sanctum's library again. Entries that you edited in the card stay, and what you deleted or switched off in there is gone or off in the library too. The game knows such a card by its name and the log in it.
 
 **Pictures.** The card gets a new portrait on every update. If you gave the card a picture of your own, that one stays, and the portrait goes in an image set named **RimWorld** on the card. You can switch to it in a chat with Sanctum's Alternate images plugin. If you take that set off the card, it doesn't come back.
 
