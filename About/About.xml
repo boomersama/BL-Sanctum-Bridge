@@ -3,17 +3,19 @@
 	<packageId>BL.SanctumBridge</packageId>
 	<name>[BL] Sanctum Bridge</name>
 	<author>boomer</author>
-	<description>Sends your pawns to Sanctum as character cards.
+	<description>Sends your pawns to Sanctum as character cards, with a lorebook of what happened to them.
 
-Open a pawn's Bio tab and click the card button at the top right. Sanctum gets the pawn's portrait and everything in the bio, each as a field of its own: name, age, xenotype, backstories, traits, skills and passions, what they are incapable of, abilities, faction, ideoligion, titles and records. With [RCP] Lovin', the lines of its Lovin' tab go along too, only for people who are 18 or older. The description and personality stay empty for you to write. Send the same pawn again to bring its card up to date. What you changed or deleted in Sanctum stays that way.
+Open a pawn's Bio tab and click the card button at the top right. Sanctum gets the pawn's portrait and everything in the bio, each as a field of its own: name, age, xenotype, backstories, traits, skills and passions, what they are incapable of, abilities, faction, ideoligion, titles and records. With [RCP] Lovin', the lines of its Lovin' tab go along too, only for people who are 18 or older. The description and personality stay empty for you to write. Send the same pawn again to bring its card, its portrait and its log up to date, also for a persona you made from it. What you changed or deleted in Sanctum stays that way.
 
-Setup: Sanctum needs the Sanctum Bridge plugin. In Sanctum, open Plugins, paste https://github.com/boomersama/BL-Sanctum-Bridge, choose Install from git and turn it on. Options > Mod settings > [BL] Sanctum Bridge has a connection test.
+What the Log tab says about a pawn becomes a lorebook in Sanctum, with an entry for each interaction and battle, in the order they happened. The mod remembers this in your save for much longer than the game does. When two people from the same save talk, their logs become one story. You can turn this off in the mod settings.
+
+Setup: Sanctum needs the Sanctum Bridge plugin. In Sanctum, open Plugins, paste https://github.com/boomersama/sanctum-rimworld-bridge, choose Install from git and turn it on. Options > Mod settings > [BL] Sanctum Bridge has a connection test.
 
 The mod only talks to this computer (127.0.0.1): when you click the button, and when you press Test connection.</description>
 	<supportedVersions>
 		<li>1.7</li>
 	</supportedVersions>
-	<url>https://github.com/boomersama/BL-Sanctum-Bridge</url>
+	<url>https://github.com/boomersama/sanctum-rimworld-bridge</url>
 	<modDependencies>
 		<li>
 			<packageId>brrainz.harmony</packageId>

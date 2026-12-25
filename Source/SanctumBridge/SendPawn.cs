@@ -47,7 +47,7 @@ namespace SanctumBridge
 			int port = SanctumBridgeMod.Settings.port;
 			try
 			{
-				Sent sent = await Task.Run(() => Bridge.Send(port, card.Parts, card.Source, card.Colony, existing));
+				Sent sent = await Task.Run(() => Bridge.Send(port, card.Parts, card.Log, card.Source, card.Colony, existing));
 				if (sent.Outcome == Outcome.Exists)
 					AskAboutExisting(card, PawnCard.Label(sent.Name));
 				else
@@ -81,8 +81,12 @@ namespace SanctumBridge
 
 		private static void Done(PawnCard card, Sent sent)
 		{
-			string text = (sent.Outcome == Outcome.Updated ? "BLSanctumBridge.Updated" : "BLSanctumBridge.Sent")
-				.Translate(card.ShortName);
+			string text = (sent.Outcome != Outcome.Updated ? "BLSanctumBridge.Sent"
+				: sent.Cards > 1 ? "BLSanctumBridge.UpdatedAll" : "BLSanctumBridge.Updated").Translate(card.ShortName, sent.Cards);
+			if (sent.Events > 0)
+				text += " " + (sent.Events == 1 ? "BLSanctumBridge.LogEntry" : "BLSanctumBridge.LogEntries").Translate(sent.Events);
+			if (sent.Beside)
+				text += " " + "BLSanctumBridge.Beside".Translate();
 			List<string> kept = sent.Kept.Select(card.PartLabel).Distinct().ToList();
 			if (kept.Count > 0)
 				text += " " + "BLSanctumBridge.Kept".Translate(kept.ToCommaList());

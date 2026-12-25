@@ -31,6 +31,9 @@ namespace SanctumBridge
 		/// </summary>
 		public string Picture = "";
 
+		/// <summary>The mark of the last portrait that went beside a picture chosen in Sanctum.</summary>
+		public string Beside = "";
+
 		public List<string> Parts => parts.Keys.ToList();
 
 		/// <summary>
@@ -71,7 +74,7 @@ namespace SanctumBridge
 			JsonObject all = new JsonObject();
 			foreach (KeyValuePair<string, string> part in parts)
 				all[part.Key] = part.Value;
-			return new JsonObject { ["revision"] = Revision, ["parts"] = all, ["picture"] = Picture };
+			return new JsonObject { ["revision"] = Revision, ["parts"] = all, ["picture"] = Picture, ["beside"] = Beside };
 		}
 
 		public static CardHistory From(JsonNode stored)
@@ -81,6 +84,7 @@ namespace SanctumBridge
 				return history;
 			history.Revision = RevisionOf(all["revision"], MaxRevision) ?? 0;
 			history.Picture = CardParts.TextOf(all["picture"]) ?? "";
+			history.Beside = CardParts.TextOf(all["beside"]) ?? "";
 			foreach (KeyValuePair<string, JsonNode> part in parts)
 				if (CardParts.TextOf(part.Value) is string marks)
 					history.parts[part.Key] = marks;

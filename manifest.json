@@ -1,10 +1,15 @@
 {
 	"id": "sanctum-bridge",
 	"name": "Sanctum Bridge",
-	"version": "0.2.0",
-	"description": "Lets RimWorld send your people here as character cards, with the [BL] Sanctum Bridge mod on this computer. It works while this plugin is on.",
+	"version": "0.3.0",
+	"description": "Lets RimWorld send your people here as character cards, with a lorebook of what happened to them. Needs the [BL] Sanctum Bridge mod on this computer. It works while this plugin is on.",
 	"author": "boomer",
 	"sanctum": 1,
-	"permissions": [],
-	"ui": { "entry": "Plugin/index.html", "settings": true, "label": "Sanctum Bridge" }
+	"permissions": ["nav.page"],
+	"ui": {
+		"entry": "Plugin/index.html",
+		"settings": true,
+		"label": "Sanctum Bridge",
+		"nav": { "label": "RimWorld", "icon": "map" }
+	}
 }

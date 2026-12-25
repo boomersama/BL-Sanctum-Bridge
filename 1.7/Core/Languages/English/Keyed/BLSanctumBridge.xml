@@ -4,13 +4,17 @@
 	<BLSanctumBridge.SendTip>Send this person to Sanctum as a character card.</BLSanctumBridge.SendTip>
 	<BLSanctumBridge.Sent>{0} was sent to Sanctum.</BLSanctumBridge.Sent>
 	<BLSanctumBridge.Updated>Updated {0}'s card in Sanctum.</BLSanctumBridge.Updated>
+	<BLSanctumBridge.UpdatedAll>Updated {0}'s {1} cards in Sanctum.</BLSanctumBridge.UpdatedAll>
+	<BLSanctumBridge.LogEntry>One new log entry.</BLSanctumBridge.LogEntry>
+	<BLSanctumBridge.LogEntries>{0} new log entries.</BLSanctumBridge.LogEntries>
+	<BLSanctumBridge.Beside>Your own picture stays on the card, and the new portrait is in its image set RimWorld.</BLSanctumBridge.Beside>
 	<BLSanctumBridge.Kept>Kept your own changes to: {0}.</BLSanctumBridge.Kept>
 	<BLSanctumBridge.Incomplete>Some details could not be read. The log says which.</BLSanctumBridge.Incomplete>
 	<BLSanctumBridge.NotSent>Could not send {0} to Sanctum. {1}</BLSanctumBridge.NotSent>
 	<BLSanctumBridge.Failed>Could not send this person to Sanctum. The log has the details.</BLSanctumBridge.Failed>
 	<BLSanctumBridge.Exists>{0} already has a card in Sanctum.</BLSanctumBridge.Exists>
 	<BLSanctumBridge.ExistsNamed>{0} already has a card in Sanctum, named {1}.</BLSanctumBridge.ExistsNamed>
-	<BLSanctumBridge.ExistsUpdate>Updating it brings in the current portrait, bio and records. Anything you changed or wrote in Sanctum stays.</BLSanctumBridge.ExistsUpdate>
+	<BLSanctumBridge.ExistsUpdate>Updating it brings in the current portrait, bio, records and log, also for a persona made from it. Anything you changed or wrote in Sanctum stays.</BLSanctumBridge.ExistsUpdate>
 	<BLSanctumBridge.UpdateCard>Update card</BLSanctumBridge.UpdateCard>
 	<BLSanctumBridge.NewCard>Make a new card</BLSanctumBridge.NewCard>
 
@@ -32,6 +36,15 @@
 	<BLSanctumBridge.Settings.Testing>Connecting...</BLSanctumBridge.Settings.Testing>
 	<BLSanctumBridge.Settings.Connected>Connected to Sanctum. The plugin is on.</BLSanctumBridge.Settings.Connected>
 	<BLSanctumBridge.Settings.TestFailed>The test failed. The log has the details.</BLSanctumBridge.Settings.TestFailed>
+
+	<BLSanctumBridge.Settings.Logs>Send what happens to people too</BLSanctumBridge.Settings.Logs>
+	<BLSanctumBridge.Settings.LogsTip>Remembers what the Log tab says about your people and prisoners for much longer than the game does, as part of the save. In Sanctum it becomes a lorebook for each person you send, with an entry for every interaction and battle.\n\nWhen this is off, nothing new is remembered or sent.</BLSanctumBridge.Settings.LogsTip>
+
+	<!-- The log, as a lorebook in Sanctum -->
+	<BLSanctumBridge.Log.Title>{0}: RimWorld log</BLSanctumBridge.Log.Title>
+	<BLSanctumBridge.Log.About>What happened to {0}, from the log in RimWorld. [BL] Sanctum Bridge adds to it on every update. The order of an entry is the tick it happened on.</BLSanctumBridge.Log.About>
+	<BLSanctumBridge.Log.Today>Today is {0}. What follows with a date has happened before, the oldest first.</BLSanctumBridge.Log.Today>
+	<BLSanctumBridge.Log.With>{0} ({1})</BLSanctumBridge.Log.With>
 
 	<!-- The card. Entry is for everything with a name and something to say about it ("Kind: Vera is ...") -->
 	<BLSanctumBridge.Entry>{0}: {1}</BLSanctumBridge.Entry>
