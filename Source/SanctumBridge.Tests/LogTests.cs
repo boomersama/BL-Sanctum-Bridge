@@ -1004,14 +1004,30 @@ namespace SanctumBridge.Tests
 			await Send(Vera("35"), Existing.Update, log);
 			Assert.False((bool)EntryOf(sanctum.Books["book-0"], "a")["enabled"]);
 			Assert.Equal(before ? "" : "edited", Embedded("back"));
-			// And on again.
-			if (before)
-			{
-				EntryOf(BringBack("back", "again"), "a")["enabled"] = true;
-				await Send(Vera("36"), Existing.Update, log);
-				Assert.True((bool)EntryOf(sanctum.Books["book-0"], "a")["enabled"]);
-				Assert.Equal("", Embedded("again"));
-			}
+		}
+
+		/// <summary>A file can be older than what was done in the library.</summary>
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public async Task AnOldFileSwitchesNothingBack(bool on)
+		{
+			LogEvents log = Log(100, Event("a", 10), Event("b", 20));
+			await Send(Vera(), log: log);
+			JsonNode a = EntryOf(sanctum.Books["book-0"], "a");
+			if (on)
+				a["enabled"] = false;
+			else
+				a["comment"] = "edited";
+			Copy("card-0", "back", persona: false);
+			Export("back");
+			Delete("card-0");
+			a["comment"] = "edited";
+			a["enabled"] = on;
+			await Send(Vera("35"), Existing.Update, log);
+			Assert.Equal(("book-0", "35"), (Books("back"), Age("back")));
+			Assert.Equal(("edited", on), ((string)EntryOf(sanctum.Books["book-0"], "a")["comment"],
+				(bool)EntryOf(sanctum.Books["book-0"], "a")["enabled"]));
 		}
 
 		/// <summary>Someone new has done little yet, and nothing in the card may be as it was.</summary>

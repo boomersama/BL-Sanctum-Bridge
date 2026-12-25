@@ -56,6 +56,7 @@ namespace SanctumBridge.Tests
 		[InlineData("Chitchat", "chitchat", "Kit e Tim hanno parlato di rape.")]
 		[InlineData("Chitchat", "chitchat", "Tim a povestit cum a crescut porumbul.")]
 		[InlineData("Chitchat", "chitchat", "Tim et Kit ont parlé de romans.")]
+		[InlineData("Nuzzle", "nuzzle", "Rex a frotté amoureusement son museau contre le bras de Tim.")]
 		[InlineData("Chitchat", "chitchat", "Тим рассказал о секстанте.")]
 		[InlineData("Insult", "insult", "Kit ha deriso il genitore di Tim. I suoi genitori ridono.")]
 		[InlineData("DisturbingChat", "disturbing chat", "Kit molestó a Tim sobre las molestias de la vida.")]
@@ -166,6 +167,8 @@ namespace SanctumBridge.Tests
 		/// <summary>"Sex" is a single sign there, and a part of many words.</summary>
 		[Theory]
 		[InlineData("在性的问题上，小明和小红交换想法。")]
+		[InlineData("小明坐在雪橇犬旁边，他自言自语地说起性取向的话题。")]
+		[InlineData("因为小明缺乏性能力，小红反对他。")]
 		[InlineData("Timは性についてVeraと穏やかに話しあった.")]
 		[InlineData("KitはTimの性的能力をけなした.")]
 		public void ATalkAboutSexInChineseAndJapanese(string text) => Assert.True(Subjects.IsSex(text));
@@ -175,6 +178,7 @@ namespace SanctumBridge.Tests
 		[InlineData("Vera hat Tims Liebhaber beleidigt.")]
 		[InlineData("die Romantik")]
 		[InlineData("l'amoureux de Tim")]
+		[InlineData("les amoureuses")]
 		[InlineData("los amantes")]
 		[InlineData("d’amants")]
 		[InlineData("del romanç")]

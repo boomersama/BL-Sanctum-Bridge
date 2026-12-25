@@ -229,8 +229,9 @@ namespace SanctumBridge
 
 		private static bool IsSex(InteractionDef kind, string text)
 		{
-			// The game's own lines can be about it, too, and mods add to them.
-			if (Subjects.IsSex(text) || Subjects.IsSex(NameOf(kind)))
+			// The game's own lines can be about it, too, and mods add to them. Its names are not: in
+			// Japanese, a romance attempt is called what it calls seduction.
+			if (Subjects.IsSex(text) || IsFromMod(kind) && Subjects.IsSex(NameOf(kind)))
 				return true;
 			ModMetaData mod = IsFromMod(kind) ? kind.modContentPack?.ModMetaData : null;
 			return mod != null && AdultMods.Any(id => mod.SamePackageId(id, true)

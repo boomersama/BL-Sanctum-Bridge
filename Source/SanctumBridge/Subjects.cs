@@ -36,7 +36,7 @@ namespace SanctumBridge
 
 		/// <summary>Chinese and Japanese have no spaces. This is where a word starts there, near enough.</summary>
 		private const string Han = @"\p{IsCJKUnifiedIdeographs}",
-			Start = "(?<![" + Han + "-[的了到于於论論谈談聊就在对對和與与及]])";
+			Start = "(?<![" + Han + "-[的了到于於论論谈談聊就在对對和與与及起乏]])";
 
 		/// <summary>
 		/// The same for what the game says in its other languages. There is no end to those, so this has
@@ -67,7 +67,7 @@ namespace SanctumBridge
 
 		/// <summary>What the game calls romance and lovers in its other languages.</summary>
 		private static readonly Regex FlirtingAbroad = new Regex(@"\b(rom[aáà]nti|nawiązać romans\b|romanç|романти|liebhaber"
-			+ @"|amoureu|amant(s|e|es)?\b|innamorat|geliefden|kochank|коханц|любовник|szerelmes|aşıklar|sevgili(ler|si|m\b)|ile sevgili"
+			+ @"|amoureu(x|ses?)\b|amant(s|e|es)?\b|innamorat|geliefden|kochank|коханц|любовник|szerelmes|aşıklar|sevgili(ler|si|m\b)|ile sevgili"
 			+ @"|lãng mạn|người yêu)|[:""] ?romans\b|恋人|恋愛|(?<![가-힣])연(인|애)|(?<![热熱同爱愛感心事表])情人|浪漫", Options);
 
 		private static readonly Regex Private = new Regex(@"\b(" + Parts + @")\b", Options);

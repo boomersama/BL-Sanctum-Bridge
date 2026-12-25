@@ -220,14 +220,15 @@ namespace SanctumBridge
 			{
 				there.TryGetValue(EventOf(entry), out JsonObject same);
 				bool on = IsSet(entry, "enabled"), asSent = IsAsSent(entry), switched = !asSent && IsAsSent(Switched(entry, !on));
-				// The same edit in both was made in the library, before the export.
-				bool equal = same != null && Mark(Switched(same, on)) == Mark(entry);
-				if (same != null && !asSent && IsSet(same, "enabled") != on && (!on || equal || switched && IsAsSent(same)))
+				// An edit that is in both was made in the library, before the export. What is on in the card
+				// and off in the library can have been switched off there since.
+				if (same != null && !asSent && IsSet(same, "enabled") != on
+					&& (IsAsSent(same) ? !on || switched : !on && Mark(Switched(same, on)) == Mark(entry)))
 				{
 					same["enabled"] = on;
 					changed = true;
 				}
-				if (asSent || switched || equal)
+				if (asSent || switched || same != null && Mark(same) == Mark(entry))
 					entries.Remove(entry);
 				else
 					Extensions(entry)["group_override"] = true;
