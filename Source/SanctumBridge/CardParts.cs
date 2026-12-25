@@ -13,7 +13,7 @@ using System.Text.RegularExpressions;
 namespace SanctumBridge
 {
 	/// <summary>
-	/// A Sanctum card taken apart: "name", "description", "field.age", "custom.shooting_skill"
+	/// A Sanctum card taken apart: "name", "creator_notes", "field.age", "custom.shooting_skill"
 	/// and so on. That way an update can change it part by part, and leave alone what was edited
 	/// in Sanctum. Everything that goes in is made safe here. Knows nothing of the game.
 	/// </summary>
@@ -22,21 +22,35 @@ namespace SanctumBridge
 		/// <summary>The portrait counts as a part too, but it isn't in the card's data.</summary>
 		public const string PicturePart = "picture";
 
+		/// <summary>The card's own context template, which Sanctum keeps next to its fields.</summary>
+		private const string StoryPart = "story_template";
+
 		/// <summary>Where a card has the number of its last update: data.extensions.sanctum_bridge.</summary>
 		private const string Extension = "sanctum_bridge", Revision = "revision";
 
 		private const string Field = "field.";
 		private const string Custom = "custom.";
-		/// <summary>Fields that version 0.2 sent. An update takes them off the card.</summary>
-		private const string Retired = Custom + "stats_";
-		private const int MaxItems = 200;
 		private static readonly Regex FirstNumber = new Regex("[0-9]+", RegexOptions.CultureInvariant);
+		private static readonly Regex NotInKeys = new Regex("[^a-z0-9]+", RegexOptions.CultureInvariant);
+
+		/// <summary>What versions before 0.4 put on a card and this one doesn't, as other fields say the same.</summary>
+		private static readonly Regex Retired = new Regex(
+			"^(description|personality|field\\.(temperament|likes)|custom\\.(lovin_romantic_traits|stats_.*))$",
+			RegexOptions.CultureInvariant);
+
+		/// <summary>Custom fields that had another key or title before 0.4.</summary>
+		private static readonly (string Key, string OldKey, string OldTitle)[] Renamed =
+		{
+			("colony_title", "colony_title", "Title"),
+			("lovin_penis", "lovin_penis_length", "Penis length"),
+			("lovin_vagina", "lovin_vaginal_depth", "Comfortable vaginal depth"),
+			("lovin_lovers", "lovin_lovers", "Different lovers"),
+			("lovin_times", "lovin_times", "Times had lovin'")
+		};
 
 		private readonly Dictionary<string, JsonNode> parts = new Dictionary<string, JsonNode>();
 		private readonly List<string> order = new List<string>();
 		private readonly Dictionary<string, string> titles = new Dictionary<string, string>();
-		/// <summary>What a text of the card may point at.</summary>
-		private readonly HashSet<string> fields = new HashSet<string>();
 
 		/// <summary>The portrait as a PNG, or null.</summary>
 		public byte[] Picture { get; set; }
@@ -68,25 +82,22 @@ namespace SanctumBridge
 			if (!parts.ContainsKey(part))
 				order.Add(part);
 			parts[part] = value;
-			if (part.StartsWith(Field))
-				fields.Add(part.Substring(Field.Length));
-			else if (part.StartsWith(Custom))
-				fields.Add(part.Substring(Custom.Length));
 		}
 
 		/// <summary>The name or the nickname.</summary>
 		public void AddLabel(string part, string value) => Add(part, CardText.Label(value));
 
-		/// <summary>One of the card's texts. Add it after the fields it points at.</summary>
-		public void AddText(string part, string value) => Add(part, CardText.WithMacros(value, fields));
+		/// <summary>One of the card's texts.</summary>
+		public void AddText(string part, string value) => Add(part, CardText.Plain(value));
 
-		public void AddTags(params string[] tags) => Add("tags", ListOf(tags, CardText.Label));
+		/// <summary>The only thing here that runs in Sanctum, so nothing from the game goes in it.</summary>
+		public void AddStory(string template) => Add(StoryPart, CardText.Tidy(template));
 
-		/// <summary>One of Sanctum's own fields. False when there is nothing to add.</summary>
-		public bool AddField(string key, string value) => AddIfAny(Field + key, CardText.Plain(value));
+		public void AddTags(params string[] tags) =>
+			Add("tags", new JsonArray(tags.Select(t => (JsonNode)CardText.Label(t)).ToArray()));
 
-		public bool AddField(string key, IEnumerable<string> values) =>
-			AddIfAny(Field + key, ListOf(values, CardText.Plain));
+		/// <summary>One of Sanctum's own fields.</summary>
+		public void AddField(string key, string value) => Add(Field + key, CardText.Plain(value));
 
 		public void AddPronouns(string subjective, string objective, string possessive) =>
 			Add(Field + "pronouns", new JsonObject
@@ -96,56 +107,19 @@ namespace SanctumBridge
 				["possessive"] = CardText.Label(possessive)
 			});
 
-		public bool AddCustom(string key, string title, string value) =>
+		public void AddCustom(string key, string title, string value) =>
 			AddCustom(key, title, "string", CardText.Plain(value));
 
-		public bool AddCustom(string key, string title, IEnumerable<string> values) =>
-			AddCustom(key, title, "array", ListOf(values, CardText.Plain));
-
-		public bool AddCustom(string key, string title, double value) =>
+		public void AddCustom(string key, string title, double value) =>
 			AddCustom(key, title, "float", double.IsFinite(value) ? JsonValue.Create(value) : null);
 
-		public bool AddCustom(string key, string title, bool value) =>
-			AddCustom(key, title, "boolean", JsonValue.Create(value));
-
-		/// <summary>
-		/// Names with values. Sanctum prints these as JSON, where a brace with a backslash would
-		/// show the backslash, so braces go.
-		/// </summary>
-		public bool AddCustom(string key, string title, IEnumerable<KeyValuePair<string, string>> values)
-		{
-			JsonObject safe = new JsonObject();
-			foreach (KeyValuePair<string, string> entry in values)
-			{
-				string name = CardText.Label(entry.Key);
-				string value = CardText.NoBraces(entry.Value);
-				if (name.Length > 0 && name != "__proto__" && value.Length > 0 && safe.Count < MaxItems)
-					safe.TryAdd(name, JsonValue.Create(value));
-			}
-			return AddCustom(key, title, "object", safe);
-		}
-
-		private bool AddCustom(string key, string title, string type, JsonNode value)
+		private void AddCustom(string key, string title, string type, JsonNode value)
 		{
 			if (IsEmpty(value))
-				return false;
+				return;
 			title = CardText.Label(title);
 			titles[key] = title.Length > 0 ? title : key;
-			return AddIfAny(Custom + key, new JsonObject { ["type"] = type, ["value"] = value });
-		}
-
-		private bool AddIfAny(string part, JsonNode value)
-		{
-			Add(part, value);
-			return !IsEmpty(value);
-		}
-
-		private static JsonArray ListOf(IEnumerable<string> values, Func<string, string> safe)
-		{
-			JsonArray list = new JsonArray();
-			foreach (string value in values.Select(safe).Where(v => v.Length > 0).Distinct().Take(MaxItems))
-				list.Add(JsonValue.Create(value));
-			return list;
+			Add(Custom + key, new JsonObject { ["type"] = type, ["value"] = value });
 		}
 
 		// ---------- to and from a card ----------
@@ -195,15 +169,15 @@ namespace SanctumBridge
 		/// </summary>
 		public Changes Update(JsonObject card, CardHistory history)
 		{
-			Changes changes = new Changes();
-			JsonObject extensions = Inner(Inner(card, "data"), "extensions");
-			int revision = CardHistory.RevisionOf((extensions[Extension] as JsonObject)?[Revision], history.Revision)
-				?? history.Revision;
+			JsonNode number = (Inner(Inner(card, "data"), "extensions")[Extension] as JsonObject)?[Revision];
+			int revision = CardHistory.RevisionOf(number, history.Revision) ?? history.Revision;
+			Changes changes = new Changes { Any = Rename(card, history, revision) };
 			Dictionary<string, string> marks = new Dictionary<string, string>();
 			bool minor = Minor || SaysMinor(card, history, revision);
 			List<string> removed = minor ? RemoveAdultsOnly(card) : new List<string>();
-			changes.Any = removed.Count > 0;
-			foreach (string part in order.Union(history.Parts))
+			changes.Any |= removed.Count > 0;
+			// Old texts go before the fields that they use.
+			foreach (string part in order.Union(history.Parts).OrderBy(p => p.StartsWith(Field) || p.StartsWith(Custom)))
 			{
 				if (minor && part.StartsWith(Custom + AdultsOnly))
 				{
@@ -213,16 +187,11 @@ namespace SanctumBridge
 				}
 				JsonNode value = this[part];
 				string news = Mark(value), now = Mark(Read(card, part)), sent = history.At(part, revision);
-				bool edited = now != sent;
-				marks[part] = edited || !CanTell(part) ? sent : news;
+				bool edited = now != sent, stays = edited || !CanWrite(card, part);
+				marks[part] = stays ? sent : news;
 				if (edited && value != null && news != now && news != sent)
 					changes.Kept.Add(part);
-				if (value == null && !edited && part.StartsWith(Retired) && RemoveUnused(card, part))
-				{
-					changes.Any = true;
-					continue;
-				}
-				if (marks[part] == now || edited)
+				if (stays || news == now)
 					continue;
 				Write(card, part, value);
 				changes.Any = true;
@@ -230,24 +199,76 @@ namespace SanctumBridge
 			if (changes.Any)
 			{
 				history.Add(marks);
-				extensions[Extension] = new JsonObject { [Revision] = history.Revision };
+				Inner(Inner(card, "data"), "extensions")[Extension] = new JsonObject { [Revision] = history.Revision };
 			}
 			return changes;
 		}
 
 		/// <summary>
-		/// False for what may be missing or wrong only because something couldn't be read. The
-		/// description would lack lines then.
+		/// Gives the fields of older cards their new keys and short titles, unless the title was
+		/// changed in Sanctum. True when the card had any. Those cards never got a template.
 		/// </summary>
-		private bool CanTell(string part) => part == "name" ? !StandInName
-			: !Incomplete || (this[part] != null && part != "description") || part.StartsWith(Retired);
+		private bool Rename(JsonObject card, CardHistory history, int revision)
+		{
+			bool any = false, old = history.At(StoryPart, revision) == CardHistory.Nothing;
+			foreach ((string key, string oldKey, string oldTitle) in Renamed)
+			{
+				if (oldKey != key)
+				{
+					history.Rename(Custom + oldKey, Custom + key);
+					if (CustomField(CustomFields(card), oldKey) is { } custom && CustomField(CustomFields(card), key) == null)
+					{
+						custom["key"] = key;
+						card["data"] = JsonNode.Parse(MacrosWith(oldKey).Replace(card["data"].ToJsonString(), "$1" + key),
+							null, new JsonDocumentOptions { MaxDepth = 256 });
+						any = true;
+					}
+				}
+				if (old && titles.TryGetValue(key, out string title) && CustomField(CustomFields(card), key) is { } field
+					&& TextOf(field["title"]) == oldTitle)
+				{
+					field["title"] = title;
+					any = true;
+				}
+			}
+			return any;
+		}
+
+		/// <summary>
+		/// False for what has to stay on the card as it is: what may be missing or wrong only because
+		/// something couldn't be read, and what the reader's own texts or template still need.
+		/// </summary>
+		private bool CanWrite(JsonObject card, string part)
+		{
+			if (part == "name")
+				return !StandInName;
+			if (this[part] != null)
+				return true;
+			if (!Retired.IsMatch(part))
+				return !Incomplete;
+			// With another template, only the old texts tell the model about the pawn.
+			return !IsUsed(card, part) && (part.Contains('.') || Mark(Read(card, StoryPart)) == Mark(this[StoryPart]));
+		}
+
+		/// <summary>
+		/// Whether a macro anywhere on the card points at a part. Outside of its data, a card has old
+		/// copies of its texts.
+		/// </summary>
+		private static bool IsUsed(JsonObject card, string part) =>
+			MacrosWith(part.Substring(part.IndexOf('.') + 1)).IsMatch(card["data"].ToJsonString());
+
+		/// <summary>Finds {{char::key}} and {{key}}, up to the end of the key.</summary>
+		private static Regex MacrosWith(string key) => new Regex(@"((?:::|\{\{)\s*)" + Regex.Escape(key) + @"(?=\s*[}|])",
+			RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
 		private static JsonNode Read(JsonObject card, string part)
 		{
 			JsonObject data = card["data"] as JsonObject;
+			JsonObject sanctum = (data?["extensions"] as JsonObject)?["sanctum"] as JsonObject;
+			if (part == StoryPart)
+				return sanctum?[part];
 			if (!part.StartsWith(Field) && !part.StartsWith(Custom))
 				return data?[part];
-			JsonObject sanctum = (data?["extensions"] as JsonObject)?["sanctum"] as JsonObject;
 			if (part.StartsWith(Field))
 				return (sanctum?["fields"] as JsonObject)?[part.Substring(Field.Length)];
 			JsonObject field = CustomField(CustomFields(card), part.Substring(Custom.Length));
@@ -256,59 +277,47 @@ namespace SanctumBridge
 		}
 
 		/// <summary>
-		/// Writes one part, or empties it. A custom field stays then, with its title and its place
-		/// in the list. Macros that point at it would show up as they are written without it.
+		/// Writes one part, or empties it. A custom field that is empty goes, unless the reader gave
+		/// it another title or uses it: without the field, a macro shows up as it is written.
 		/// </summary>
 		private void Write(JsonObject card, string part, JsonNode value)
 		{
 			JsonObject data = Inner(card, "data");
-			if (!part.StartsWith(Field) && !part.StartsWith(Custom))
-			{
-				data[part] = value?.DeepClone() ?? Emptied(data[part]);
-				return;
-			}
 			JsonObject sanctum = Inner(Inner(data, "extensions"), "sanctum");
-			if (part.StartsWith(Field))
+			if (!part.StartsWith(Custom))
 			{
-				JsonObject own = Inner(sanctum, "fields");
-				string name = part.Substring(Field.Length);
-				own[name] = value?.DeepClone() ?? Emptied(own[name]);
+				bool field = part.StartsWith(Field);
+				JsonObject place = field ? Inner(sanctum, "fields") : part == StoryPart ? sanctum : data;
+				string name = field ? part.Substring(Field.Length) : part;
+				place[name] = value?.DeepClone() ?? Emptied(place[name]);
 				return;
 			}
 			string key = part.Substring(Custom.Length);
 			if (!(sanctum["custom_fields"] is JsonArray list))
 				sanctum["custom_fields"] = list = new JsonArray();
-			JsonObject field = CustomField(list, key);
+			JsonObject custom = CustomField(list, key);
 			if (value == null)
 			{
-				if (field != null)
-					field["value"] = TextOf(field["type"]) == "boolean" ? JsonValue.Create(false) : Emptied(field["value"]);
+				if (custom != null && HasOwnTitle(custom, key) && !IsUsed(card, part))
+					list.Remove(custom);
+				else if (custom != null && TextOf(custom["type"]) == "float")
+					custom["value"] = null;
+				else if (custom != null)
+					(custom["type"], custom["value"]) = ("string", "");
 				return;
 			}
-			if (field == null)
-				list.Add(field = new JsonObject { ["title"] = titles[key], ["key"] = key });
+			if (custom == null)
+				list.Add(custom = new JsonObject { ["title"] = titles[key], ["key"] = key });
 			// Its title and place in the list are the reader's to change.
-			field["type"] = value["type"].DeepClone();
-			field["value"] = value["value"].DeepClone();
+			custom["type"] = value["type"].DeepClone();
+			custom["value"] = value["value"].DeepClone();
 		}
 
-		/// <summary>
-		/// Takes a custom field off the card. False when it isn't there, or when the rest of the card
-		/// has its key in it, as a macro would.
-		/// </summary>
-		private static bool RemoveUnused(JsonObject card, string part)
+		/// <summary>The title a field came with is the same words as its key.</summary>
+		private static bool HasOwnTitle(JsonObject field, string key)
 		{
-			JsonArray list = CustomFields(card);
-			string key = part.Substring(Custom.Length);
-			JsonObject field = CustomField(list, key);
-			if (field == null)
-				return false;
-			int at = list.IndexOf(field);
-			list.RemoveAt(at);
-			if (!card.ToJsonString().Contains(key, StringComparison.OrdinalIgnoreCase))
-				return true;
-			list.Insert(at, field);
-			return false;
+			string words = NotInKeys.Replace((TextOf(field["title"]) ?? "").ToLowerInvariant(), "_").Trim('_');
+			return words == key || AdultsOnly + words == key;
 		}
 
 		/// <summary>Takes the fields for adults off the card, and says which there were.</summary>
@@ -330,7 +339,7 @@ namespace SanctumBridge
 			new[] { Field + "age", Custom + "chronological_age" }.Any(part =>
 			{
 				JsonNode now = Read(card, part);
-				bool stays = Mark(now) != history.At(part, revision) || !CanTell(part);
+				bool stays = Mark(now) != history.At(part, revision) || !CanWrite(card, part);
 				JsonNode age = stays ? now : this[part];
 				Match number = FirstNumber.Match(((age as JsonObject)?["value"] ?? age)?.ToString().Replace(",", "") ?? "");
 				return number.Success && double.Parse(number.Value, CultureInfo.InvariantCulture) < 18;

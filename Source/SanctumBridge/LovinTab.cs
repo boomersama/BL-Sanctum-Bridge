@@ -15,21 +15,6 @@ namespace SanctumBridge
 	{
 		private const int MinimumAge = 18;
 
-		public readonly struct Line
-		{
-			public readonly string Key;
-			public readonly string Label;
-			/// <summary>A text or a whole number.</summary>
-			public readonly object Value;
-
-			public Line(string key, string label, object value)
-			{
-				Key = CardParts.AdultsOnly + key;
-				Label = label.Translate();
-				Value = value;
-			}
-		}
-
 		/// <summary>
 		/// The mod has the same rule, and goes by biological age. A card shows both ages, so here
 		/// both count: someone grown in a vat can be 20 and 5 at once.
@@ -39,63 +24,53 @@ namespace SanctumBridge
 			&& pawn.ageTracker.AgeChronologicalYears >= MinimumAge;
 
 		/// <summary>
-		/// Every line that says something, so no zeros and no "none". Only the people whose tab the
-		/// player can open: the mod knows this of visitors and enemies too, but doesn't show it.
+		/// Every line that says something, as the key of its field and a text or a whole number. So
+		/// no zeros and no "none". Romantic traits are with the other traits. Only the people whose
+		/// tab the player can open: the mod knows this of visitors and enemies too, but doesn't show it.
 		/// </summary>
-		public static IEnumerable<Line> Read(Pawn pawn)
+		public static IEnumerable<(string Key, object Value)> Read(Pawn pawn)
 		{
 			if (!IsAdult(pawn) || !(pawn.IsColonist || pawn.IsPrisonerOfColony)
 				|| ModLister.GetActiveModWithIdentifier("RCP.Lovin", ignorePostfix: true) == null)
-				return Enumerable.Empty<Line>();
+				return Enumerable.Empty<(string, object)>();
 			object profile = Call("CompLovin", "ProfileOf", pawn);
-			return profile == null ? Enumerable.Empty<Line>()
+			return profile == null ? Enumerable.Empty<(string, object)>()
 				: Measurements(pawn).Concat(Preferences(pawn, profile)).Concat(History(profile))
-					.Where(l => !(l.Value is int number ? number == 0 : ((string)l.Value).NullOrEmpty()));
+					.Where(l => !(l.Value is int number ? number == 0 : ((string)l.Value).NullOrEmpty()))
+					.Select(l => (CardParts.AdultsOnly + l.Key, l.Value));
 		}
 
-		private static IEnumerable<Line> Measurements(Pawn pawn)
+		private static IEnumerable<(string Key, object Value)> Measurements(Pawn pawn)
 		{
-			foreach ((string feature, string key, string label) in new[]
-			{
-				("Penis", "penis_length", "RCP_PenisLength"),
-				("Vagina", "vaginal_depth", "RCP_VaginalDepth"),
-				("Breasts", "breasts", "RCP_Breasts")
-			})
+			foreach (string feature in new[] { "Penis", "Vagina", "Breasts" })
 			{
 				object kind = Enum.Parse(TypeOf("Feature"), feature);
 				object[] args = { pawn, kind, 0f };
 				if ((bool)Call("Measurements", "TryGet", args))
-					yield return new Line(key, label, Call("Measurements", "Label", kind, args[2]));
+					yield return (feature.ToLowerInvariant(), Call("Measurements", "Label", kind, args[2]));
 			}
 		}
 
-		private static IEnumerable<Line> Preferences(Pawn pawn, object profile)
+		private static IEnumerable<(string Key, object Value)> Preferences(Pawn pawn, object profile)
 		{
 			if ((bool)Call("HeroMode", "IsHero", pawn))
-				yield return new Line("hero", "RCP_Hero", "RCP_HeroYes".Translate().ToString());
-			yield return new Line("attracted_to", "RCP_AttractedTo", Call("Attraction", "Label", pawn));
-			yield return new Line("sexual_preference", "RCP_SexualPreference",
-				((Def)Get(profile, "preference"))?.label);
-			IEnumerable<TraitDef> romantic = (IEnumerable<TraitDef>)Get(
-				Member(AccessTools.Field(TypeOf("LovinDefOf"), "RCP_LovinTuning")).GetValue(null), "romanticTraits");
-			yield return new Line("romantic_traits", "RCP_RomanticTraits", pawn.story.traits.allTraits
-				.Where(t => !t.Suppressed && romantic.Contains(t.def)).Select(t => t.LabelCap)
-				.ToCommaList(emptyIfNone: true));
+				yield return ("hero", "Yes".Translate().ToString());
+			yield return ("attracted_to", Call("Attraction", "Label", pawn));
+			yield return ("sexual_preference", ((Def)Get(profile, "preference"))?.label);
 		}
 
-		private static IEnumerable<Line> History(object profile)
+		private static IEnumerable<(string Key, object Value)> History(object profile)
 		{
-			yield return new Line("lovers", "RCP_Lovers", Get(profile, "Lovers"));
-			yield return new Line("times", "RCP_TimesLovin", Get(profile, "TimesLovin"));
+			yield return ("lovers", Get(profile, "Lovers"));
+			yield return ("times", Get(profile, "TimesLovin"));
 			foreach (string act in new[] { "Vaginal", "Oral", "Anal" })
 			{
 				object kind = Enum.Parse(TypeOf("SexAct"), act);
 				foreach (bool gave in new[] { true, false })
-					yield return new Line((gave ? "gave_" : "received_") + act.ToLowerInvariant(),
-						(gave ? "RCP_Gave" : "RCP_Received") + act,
+					yield return ((gave ? "gave_" : "received_") + act.ToLowerInvariant(),
 						Member(AccessTools.Method(profile.GetType(), "Times")).Invoke(profile, new[] { kind, gave }));
 			}
-			yield return new Line("masturbation", "RCP_TimesMasturbation", Get(profile, "masturbation"));
+			yield return ("masturbation", Get(profile, "masturbation"));
 		}
 
 		// ---------- the other mod's code ----------
