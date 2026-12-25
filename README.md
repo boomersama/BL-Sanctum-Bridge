@@ -1,6 +1,6 @@
 # [BL] Sanctum Bridge
 
-Sends your RimWorld pawns to Sanctum as character cards. This repository holds both halves: a mod for RimWorld 1.7, and a plugin for Sanctum. Sanctum itself doesn't include either.
+Sends your RimWorld pawns to Sanctum as character cards, with a lorebook of what happened to them, so you can chat and roleplay with the people from your save. This repository holds both halves: a mod for RimWorld 1.7, and a plugin for Sanctum. Sanctum itself doesn't include either.
 
 Open a pawn's **Bio** tab and click the card button at the top right, next to Banish. Sanctum gets a portrait of the pawn as the game draws it, on a clear background, and these fields:
 
@@ -41,23 +41,52 @@ You find the template in the card's editor, under **System overrides**, with a p
 - A field titled `mood` isn't listed, because Sanctum's Emotions plugin makes one in chats. Use `{{char::mood}}` for it.
 - Drafting in Sanctum has its own list of what to send, with every field on it. Untick the Records and Lovin' fields there if the draft shouldn't have them.
 
+### The log
+
+What the **Log** tab says about a pawn becomes a lorebook in Sanctum, linked to the pawn's card. Each interaction is an entry, and so is each battle, with the pawn's part in it.
+
+- The order of an entry is the tick it happened on, and Sanctum sorts the entries of all books in a chat together. When the character and your persona are from the same save, their logs become one story, from the oldest event to the newest. An interaction between them is told once, and a battle from each side.
+- The last events are always in the chat: up to 12, or fewer when they are long. Small talk, animals and hunts don't count for that. Older events come up when one of the last 4 messages has the name of someone else who was part of them. Of the small talk, only the last 10 can. The entries before that are switched off, or there would be room for nothing else.
+- Those older events use up to 10% of the context, and the newest go first. That is the book's own budget, so you can change it in Sanctum.
+- The first entry says what day it is in the game.
+
+The game itself only remembers the last 150 interactions of the whole colony, and about 20 battles. The mod remembers up to 1000 events for each colonist, slave and prisoner, and 200 more of small talk and the like, in your save. When that is full, the oldest go, but what you sent before is still in Sanctum, up to 1500 events for each pawn. It starts when you first load a save with the mod, with what the game still knows by then.
+
+Entries that you edit or delete in Sanctum stay that way. When you go back to an earlier save, the next update takes out what now never happened, except for entries you edited. When an event is in the logs of two people who talk to each other, the entry you edited is the one that is told, from the next update on. If you delete the whole lorebook, it isn't made again until you choose **Start a new log** on the plugin's page, which has that button after the next update.
+
+All of this goes along for people of any age, also what mods add to the log. The one exception is romance and sex: romance attempts, proposals and breakups, everything from [RCP] Lovin', and what is about it going by its words, such as a hookup from another mod or an insult about someone's lovers. For the game's other languages, the mod knows the words that the game itself uses for these.
+
+- It only goes along when everyone in it was 18 or older at the time, and still is, both biologically and chronologically. The rest of a child's log is complete, but for one thing: when a mod gives people private parts, a fight doesn't say that a child was hit there.
+- When someone in it is under 18 in the game or on one of their cards, the next update takes it out of the lorebook, edited or not. That includes a card made with **Duplicate**, for as long as it uses the same lorebook. An age that isn't written as a number counts as under 18 here.
+- What is about sex is never in every chat. It only comes up in a chat of two whose cards both say 18 or older. So it stays out of group chats, and of chats where your persona has no age. Around the text of such an entry is the condition that sees to this.
+
+Don't want any of this? Turn off **Send what happens to people too** in the mod's settings. Then the mod remembers and sends nothing new.
+
 ### Updating a card
 
-Send the same pawn again to update its card. Anything you changed or deleted in Sanctum stays that way, and the game tells you what it left alone. When a pawn no longer has something, such as a title, that field comes off the card. If you gave the field another title, or a macro on the card uses it, it stays and is empty.
+Send the same pawn again to update its card, portrait and log. Anything you changed or deleted in Sanctum stays that way, and the game tells you what it left alone. When a pawn no longer has something, such as a title, that field comes off the card. If you gave the field another title, or a macro on the card uses it, it stays and is empty.
+
+**Personas.** A persona that you make from a pawn's card with **Copy to persona** is updated along with it, and keeps being updated when you delete the character. It works the other way around too, with **Copy to character**. A card made with **Duplicate** is yours alone, and the game leaves it as it is. Only when nothing else is left of a pawn, the game asks if you want to go on with that one. Before the first update, only the name tells the two apart. So when you make both a persona and a duplicate right after sending someone, leave the persona its name until you have updated it once.
+
+**Exported cards.** Sanctum puts the log in the file when you export a card. If you delete the card and import that file later on, the next update links it to the log in Sanctum's library again. Entries that you edited in the card stay, and what you deleted or switched off in there is gone or off in the library too. The game knows such a card by its name and the log in it.
+
+**Pictures.** The card gets a new portrait on every update. If you gave the card a picture of your own, that one stays, and the portrait goes in an image set named **RimWorld** on the card. You can switch to it in a chat with Sanctum's Alternate images plugin. If you take that set off the card, it doesn't come back.
 
 Cards from earlier versions change to this format when you update them. The old description, personality and doubled fields go, unless you edited them or your own texts use them. If such a card has a context template of your own, its old description and personality stay, because only they tell the model about the pawn. Clear that template and update again to change to the new one.
 
-The Lovin' fields come off the card, edited or not, when someone is under 18 in the game or on the card.
+The Lovin' fields come off the card, edited or not, when someone is under 18 in the game or on the card, or when you wrote an age that isn't a number.
 
 ## Setup
 
-1. In Sanctum, open **Plugins**, paste `https://github.com/boomersama/BL-Sanctum-Bridge`, choose **Install from git** and turn on **Sanctum Bridge**.
-2. Get the mod: choose **Code > Download ZIP** on this page and put the `BL-Sanctum-Bridge-main` folder from it in RimWorld's `Mods` folder, or clone this repository there. `About` has to be directly inside that folder. To update the mod, replace the folder, or use `git pull`. The plugin has its own **Update** button in Sanctum.
+1. In Sanctum, open **Plugins**, paste `https://github.com/boomersama/sanctum-rimworld-bridge`, choose **Install from git** and turn on **Sanctum Bridge**.
+2. Get the mod: choose **Code > Download ZIP** on this page and put the `sanctum-rimworld-bridge-main` folder from it in RimWorld's `Mods` folder, or clone this repository there. `About` has to be directly inside that folder. To update the mod, replace the folder, or use `git pull`. The plugin has its own **Update** button in Sanctum.
 3. In RimWorld, turn on **[BL] Sanctum Bridge** and [Harmony](https://steamcommunity.com/workshop/filedetails/?id=2009463077). If Sanctum doesn't use its usual port (3033), change it in **Options > Mod settings > [BL] Sanctum Bridge**. **Test connection** there tells you if everything is in place.
 
 Sanctum and RimWorld have to run on the same computer.
 
-The plugin's page in Sanctum lists who you sent. **Unlink** someone there to get a new card the next time you send them.
+The plugin has its own page in Sanctum's menu, **RimWorld**. It lists who you sent, with the latest from their log. **Unlink** someone there to get a new card and a new log the next time you send them.
+
+Coming from version 0.4 or older? Update the plugin first. It asks for a permission it didn't have before, a place in the menu, and stays off until you allow that.
 
 If **Characters** is already open in Sanctum, reload it to see new and updated cards. Also reload a card that's open in the editor before you save it. Otherwise the editor puts the old values back, until the next update from the game.
 
@@ -66,13 +95,14 @@ If **Characters** is already open in Sanctum, reload it to see new and updated c
 - The mod only talks to `127.0.0.1`, uses no proxy and follows no redirects. It sends something only when you click the button, and to test the connection when you press **Test connection**.
 - The mod uses the same local address as Sanctum's own pages, which Sanctum opens to programs on your computer. There is no extra way in, and nothing changes for other devices and websites.
 - Turn the plugin off, and the mod sends nothing.
-- The plugin asks for no permissions. It keeps a list of who was sent (name, colony, time and card) and hashes of what was sent for each part of their card, to tell your edits from the game's. The card itself has the number of its last update.
-- Text from the game can't run as a macro or a template in Sanctum: curly braces are left out. The card's context template is always the same and has nothing from the game in it.
-- A pawn is recognized by a hash. World seeds and save names are not sent. The colony's name and the in-game date are.
+- The plugin's only permission is a place in Sanctum's menu. It keeps a list of who was sent (name, colony, time, cards, lorebook and the titles of their last 5 log entries) and hashes of what was sent for each part of their card, to tell your edits from the game's.
+- The card itself has the number of its last update, the id of its lorebook, and a random id that it shares with a persona made from it. An entry in a lorebook that is for adults only has a hash for each person in it. A card that you export brings its lorebook along, as Sanctum does with every linked lorebook. Take the lorebook off the card first if the log is not for others.
+- Text from the game can't run as a macro or a template in Sanctum: curly braces are left out. The card's context template, and the condition around what is about sex, are always the same and have nothing from the game in them.
+- A pawn, and each event in a log, is recognized by a hash. World seeds and save names are not sent. The colony's name and the in-game date are.
 
 ## Performance
 
-The mod does nothing per tick. The only thing it adds is one button while a Bio tab is open. Reading a pawn and taking its portrait happens once, on the click, and packing and sending it happens in the background.
+Every 250 ticks (about 4 seconds at normal speed) the mod looks for new lines in the game's log, and turns only those into text. It changes nothing about the log or anything else in the game. The logs are packed in the save. While a Bio tab is open, there is one more button. Reading a pawn and taking its portrait happens once, on the click, and packing and sending it happens in the background.
 
 ## Building
 
@@ -87,5 +117,7 @@ The result goes to `1.7/Core/Assemblies`. These test everything that doesn't nee
 ```sh
 dotnet test Source/SanctumBridge.Tests
 ```
+
+You can take the mod out of a save. The game then says once that it doesn't know `SanctumBridge.PawnLogs`, and drops what the mod remembered.
 
 `manifest.json` and `Plugin/` are the plugin for Sanctum. The rest is the mod.

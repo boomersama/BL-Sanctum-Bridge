@@ -13,7 +13,7 @@ namespace SanctumBridge
 	/// </summary>
 	internal static class LovinTab
 	{
-		private const int MinimumAge = 18;
+		public const int MinimumAge = 18;
 
 		/// <summary>
 		/// The mod has the same rule, and goes by biological age. A card shows both ages, so here

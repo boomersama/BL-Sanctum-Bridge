@@ -6,7 +6,7 @@
 		<ImplicitUsings>disable</ImplicitUsings>
 		<AssemblyName>SanctumBridge</AssemblyName>
 		<RootNamespace>SanctumBridge</RootNamespace>
-		<Version>0.4.0</Version>
+		<Version>0.5.0</Version>
 		<OutputPath>..\..\1.7\Core\Assemblies\</OutputPath>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<DebugType>none</DebugType>

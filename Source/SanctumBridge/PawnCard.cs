@@ -40,6 +40,8 @@ namespace SanctumBridge
 		/// how the bridge finds the card again.
 		/// </summary>
 		public string Source { get; }
+		/// <summary>What happened to the pawn, or null when the player keeps that in the game.</summary>
+		public LogEvents Log { get; private set; }
 
 		public PawnCard(Pawn pawn)
 		{
@@ -59,6 +61,8 @@ namespace SanctumBridge
 			Part("genes", Genes);
 			Part("records", Records);
 			Parts.Minor = !LovinTab.IsAdult(pawn);
+			Parts.Minors = PawnsFinder.All_AliveOrDead.Append(pawn)
+				.Where(p => p.RaceProps.Humanlike && !LovinTab.IsAdult(p)).Select(SourceOf).ToHashSet();
 			Part("lovin", Lovin);
 			// Sanctum wants a name, whatever the player or a mod did to this one.
 			if (Parts.Name.Length == 0)
@@ -67,6 +71,8 @@ namespace SanctumBridge
 				Parts.StandInName = true;
 			}
 
+			// Without it, the lorebook in Sanctum stays as it is, so nothing is lost.
+			Part("log", () => Log = PawnLogs.For(pawn));
 			Parts.AddText("creator_notes", Notes());
 			Parts.AddTags("RimWorld");
 			Parts.AddStory(CardStory.Template);
@@ -100,11 +106,12 @@ namespace SanctumBridge
 			return text.Length <= length ? text : text.Substring(0, length - 3).TrimEnd() + "...";
 		}
 
-		private static string SourceOf(Pawn pawn)
+		/// <summary>The same in every save of this world. Never leaves the game as it is.</summary>
+		public static string WorldId => Find.World.info.seedString + "|" + Find.World.info.persistentRandomValue;
+
+		internal static string SourceOf(Pawn pawn)
 		{
-			WorldInfo world = Find.World.info;
-			string id = world.seedString + "|" + world.persistentRandomValue + "|" + pawn.ThingID;
-			byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(id));
+			byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(WorldId + "|" + pawn.ThingID));
 			return "rw-" + Convert.ToHexString(hash, 0, 20).ToLowerInvariant();
 		}
 
@@ -123,7 +130,7 @@ namespace SanctumBridge
 			catch (Exception e)
 			{
 				Parts.Incomplete = true;
-				Log.Warning("[BL] Sanctum Bridge: left out part of the card (" + name + "): " + e);
+				Verse.Log.Warning("[BL] Sanctum Bridge: left out part of the card (" + name + "): " + e);
 			}
 		}
 

@@ -14,9 +14,13 @@ namespace SanctumBridge
 		/// <summary>The port Sanctum listens on. The address is always this computer.</summary>
 		public int port = DefaultPort;
 
+		/// <summary>Whether to remember what the Log tab says, and to send it along.</summary>
+		public bool logs = true;
+
 		public override void ExposeData()
 		{
 			Scribe_Values.Look(ref port, "port", DefaultPort);
+			Scribe_Values.Look(ref logs, "logs", true);
 			if (port < 1 || port > 65535)
 				port = DefaultPort;
 		}
@@ -27,7 +31,7 @@ namespace SanctumBridge
 	public class SanctumBridgeMod : Mod
 	{
 		/// <summary>Where Sanctum installs the plugin from: this mod's own repository.</summary>
-		private const string PluginAddress = "https://github.com/boomersama/BL-Sanctum-Bridge";
+		private const string PluginAddress = "https://github.com/boomersama/sanctum-rimworld-bridge";
 
 		public static SanctumBridgeMod Instance { get; private set; }
 		public static SanctumBridgeSettings Settings { get; private set; }
@@ -92,6 +96,9 @@ namespace SanctumBridge
 				list.Label(status);
 				GUI.color = Color.white;
 			}
+			list.GapLine(24f);
+			list.CheckboxLabeled("BLSanctumBridge.Settings.Logs".Translate(), ref Settings.logs,
+				"BLSanctumBridge.Settings.LogsTip".Translate());
 			list.End();
 		}
 

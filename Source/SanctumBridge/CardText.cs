@@ -10,9 +10,12 @@ namespace SanctumBridge
 	/// </summary>
 	internal static class CardText
 	{
-		/// <summary>Control characters, and the private characters Sanctum's macros use as marks.</summary>
+		/// <summary>
+		/// Control characters, the private characters Sanctum's macros use as marks, and one that
+		/// is a space to Sanctum and nothing here.
+		/// </summary>
 		private static readonly Regex Hidden = new Regex(
-			"[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ue000-\uf8ff]", RegexOptions.CultureInvariant);
+			"[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ue000-\uf8ff\ufeff]", RegexOptions.CultureInvariant);
 		private static readonly Regex Spaces = new Regex(@"\s+", RegexOptions.CultureInvariant);
 
 		/// <summary>Line breaks as \n, no control characters and no halves of characters.</summary>

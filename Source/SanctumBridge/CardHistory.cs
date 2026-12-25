@@ -31,6 +31,27 @@ namespace SanctumBridge
 		/// </summary>
 		public string Picture = "";
 
+		/// <summary>
+		/// The last few portraits that were on the card, the newest first. A copy that was made a
+		/// while ago has one of these.
+		/// </summary>
+		private string older = "";
+
+		/// <summary>A picture that the bridge has put on the card.</summary>
+		public void Has(string picture)
+		{
+			Picture = picture;
+			older = string.Join(' ', Marks(older).Prepend(picture).Distinct().Take(Remembered));
+		}
+
+		/// <summary>From now on, any of the last few portraits is the game's own.</summary>
+		public void TakeOlder() => Picture = string.Join(' ', Marks(Picture).Concat(Marks(older)).Distinct());
+
+		private static string[] Marks(string marks) => marks.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+		/// <summary>The mark of the last portrait that went beside a picture chosen in Sanctum.</summary>
+		public string Beside = "";
+
 		public List<string> Parts => parts.Keys.ToList();
 
 		/// <summary>
@@ -71,7 +92,8 @@ namespace SanctumBridge
 			JsonObject all = new JsonObject();
 			foreach (KeyValuePair<string, string> part in parts)
 				all[part.Key] = part.Value;
-			return new JsonObject { ["revision"] = Revision, ["parts"] = all, ["picture"] = Picture };
+			return new JsonObject { ["revision"] = Revision, ["parts"] = all, ["picture"] = Picture, ["older"] = older,
+				["beside"] = Beside };
 		}
 
 		public static CardHistory From(JsonNode stored)
@@ -81,6 +103,8 @@ namespace SanctumBridge
 				return history;
 			history.Revision = RevisionOf(all["revision"], MaxRevision) ?? 0;
 			history.Picture = CardParts.TextOf(all["picture"]) ?? "";
+			history.older = CardParts.TextOf(all["older"]) ?? "";
+			history.Beside = CardParts.TextOf(all["beside"]) ?? "";
 			foreach (KeyValuePair<string, JsonNode> part in parts)
 				if (CardParts.TextOf(part.Value) is string marks)
 					history.parts[part.Key] = marks;

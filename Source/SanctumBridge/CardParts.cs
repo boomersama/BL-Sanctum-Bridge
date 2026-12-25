@@ -25,12 +25,25 @@ namespace SanctumBridge
 		/// <summary>The card's own context template, which Sanctum keeps next to its fields.</summary>
 		private const string StoryPart = "story_template";
 
-		/// <summary>Where a card has the number of its last update: data.extensions.sanctum_bridge.</summary>
-		private const string Extension = "sanctum_bridge", Revision = "revision";
+		/// <summary>
+		/// Where a card has the number of its last update: data.extensions.sanctum_bridge. It also
+		/// has the id that the card shares with its copies, the kind of card it was then, the lorebook
+		/// it was given, and whether it was given the image.
+		/// </summary>
+		private const string Extension = "sanctum_bridge", Revision = "revision", Family = "id", Kind = "kind",
+			Book = "book", Image = "image";
+
+		/// <summary>The set of images a portrait goes in when the card has a picture chosen in Sanctum.</summary>
+		private const string ImageSet = "RimWorld", ImageType = "x_alt", Embedded = "embeded://";
+
+		/// <summary>The file of that image, among the card's assets.</summary>
+		public const string ImagePath = "assets/x_alt/images/sanctum-bridge.png";
 
 		private const string Field = "field.";
 		private const string Custom = "custom.";
-		private static readonly Regex FirstNumber = new Regex("[0-9]+", RegexOptions.CultureInvariant);
+		private const string Born = Custom + "born";
+		private static readonly Regex WholeNumber = new Regex(@"^(?<years>\d+|\d{1,3}(,\d{3})+)(\.\d+)?$",
+			RegexOptions.CultureInvariant);
 		private static readonly Regex NotInKeys = new Regex("[^a-z0-9]+", RegexOptions.CultureInvariant);
 
 		/// <summary>What versions before 0.4 put on a card and this one doesn't, as other fields say the same.</summary>
@@ -68,6 +81,12 @@ namespace SanctumBridge
 		/// Under 18. An update takes the fields for adults off, even when they were edited in Sanctum.
 		/// </summary>
 		public bool Minor { get; set; }
+
+		/// <summary>
+		/// Everyone in the game who is under 18, by <see cref="PawnCard.Source"/>. What the log has for
+		/// adults isn't sent when one of them was part of it, however old they were at the time.
+		/// </summary>
+		public ISet<string> Minors { get; set; } = new HashSet<string>();
 
 		public string Name => TextOf(this["name"]) ?? "";
 
@@ -167,13 +186,16 @@ namespace SanctumBridge
 		/// Sanctum stays as it is, even while the game happens to say the same. Writing back what
 		/// was last sent makes it the game's again.
 		/// </summary>
-		public Changes Update(JsonObject card, CardHistory history)
+		/// <param name="kind">Whether it is a character or a persona.</param>
+		/// <param name="family">The id that the card shares with its copies.</param>
+		/// <param name="book">The lorebook with the pawn's log, or null.</param>
+		public Changes Update(JsonObject card, CardHistory history, string kind = null, string family = null,
+			string book = null)
 		{
-			JsonNode number = (Inner(Inner(card, "data"), "extensions")[Extension] as JsonObject)?[Revision];
-			int revision = CardHistory.RevisionOf(number, history.Revision) ?? history.Revision;
+			int revision = RevisionOf(card, history);
+			bool minor = SaysMinor(card, history);
 			Changes changes = new Changes { Any = Rename(card, history, revision) };
 			Dictionary<string, string> marks = new Dictionary<string, string>();
-			bool minor = Minor || SaysMinor(card, history, revision);
 			List<string> removed = minor ? RemoveAdultsOnly(card) : new List<string>();
 			changes.Any |= removed.Count > 0;
 			// Old texts go before the fields that they use.
@@ -196,13 +218,145 @@ namespace SanctumBridge
 				Write(card, part, value);
 				changes.Any = true;
 			}
+			changes.Any |= Connect(card, kind, family, book);
 			if (changes.Any)
 			{
 				history.Add(marks);
-				Inner(Inner(card, "data"), "extensions")[Extension] = new JsonObject { [Revision] = history.Revision };
+				Inner(Inner(Inner(card, "data"), "extensions"), Extension)[Revision] = history.Revision;
 			}
 			return changes;
 		}
+
+		/// <summary>The number of the update that a card has.</summary>
+		private static int RevisionOf(JsonObject card, CardHistory history) =>
+			CardHistory.RevisionOf(Ours(card)?[Revision], history.Revision) ?? history.Revision;
+
+		private static JsonObject Ours(JsonObject card) =>
+			((card["data"] as JsonObject)?["extensions"] as JsonObject)?[Extension] as JsonObject;
+
+		// ---------- copies, the lorebook and the image ----------
+
+		/// <summary>
+		/// Gives the card its id and its lorebook. A book that was taken off the card in Sanctum
+		/// doesn't come back.
+		/// </summary>
+		private static bool Connect(JsonObject card, string kind, string family, string book)
+		{
+			JsonObject extensions = Inner(Inner(card, "data"), "extensions"), ours = Inner(extensions, Extension);
+			bool any = false;
+			foreach ((string name, string value) in new[] { (Family, family), (Kind, kind) })
+				if (value != null && TextOf(ours[name]) != value)
+				{
+					ours[name] = value;
+					any = true;
+				}
+			if (book != null && TextOf(ours[Book]) != book)
+			{
+				ours[Book] = book;
+				AddBook(card, book);
+				any = true;
+			}
+			return any;
+		}
+
+		/// <summary>Whether a card was made from another in Sanctum, in any way.</summary>
+		public static bool IsCopy(JsonObject card, string family) =>
+			family != null && TextOf(Ours(card)?[Family]) == family;
+
+		/// <summary>
+		/// Whether that was a character made into a persona, or the other way around. "Duplicate"
+		/// makes the same kind of card, for the player to do something else with.
+		/// </summary>
+		public static bool IsOtherKind(JsonObject card, string kind) =>
+			TextOf(Ours(card)?[Kind]) is string was && was != kind;
+
+		/// <summary>What Sanctum calls a duplicate, until the player does. The game's names have no brackets.</summary>
+		public static bool IsDuplicate(JsonObject card) => NameOf(card).EndsWith(" (copy)");
+
+		public static string NameOf(JsonObject card) => TextOf(Read(card, "name")) ?? "";
+
+		/// <summary>
+		/// The same for cards from before 0.5, which have no id: the name and the birthday have to do.
+		/// </summary>
+		/// <param name="names">What the pawn is called, and was called when it was last sent.</param>
+		public bool IsOldCopy(JsonObject card, IEnumerable<string> names) => Ours(card) is { } ours
+			&& ours[Family] == null && this[Born] != null && Mark(Read(card, Born)) == Mark(this[Born])
+			&& names.Contains(NameOf(card));
+
+		/// <summary>The lorebook in the card itself, or null.</summary>
+		public static JsonObject BookIn(JsonObject card) => (card["data"] as JsonObject)?["character_book"] as JsonObject;
+
+		/// <summary>
+		/// Sanctum puts the lorebooks of a card in the card itself when it is exported, and takes the
+		/// links off. When that card is back, it has the log as it was then. This gives it the log in
+		/// the library again. False when it isn't such a card.
+		/// </summary>
+		/// <param name="changed">Whether the library's book has to be saved.</param>
+		public static bool TakeBack(JsonObject card, string book, JsonObject library, out bool changed)
+		{
+			changed = false;
+			if (!(BookIn(card) is { } own) || !LogBook.TakeOut(own, library, out changed))
+				return false;
+			if ((own["entries"] as JsonArray).Count == 0)
+				(card["data"] as JsonObject).Remove("character_book");
+			AddBook(card, book);
+			return true;
+		}
+
+		/// <summary>Whether that is a card that is back, with something from the pawn's log in it.</summary>
+		public static bool IsBack(JsonObject card, JsonObject library) =>
+			BookIn(card) is { } own && LogBook.HasCopy(own, library);
+
+		private static void AddBook(JsonObject card, string book)
+		{
+			JsonObject sanctum = Inner(Inner(Inner(card, "data"), "extensions"), "sanctum");
+			if (!(sanctum["lorebooks"] is JsonArray books))
+				sanctum["lorebooks"] = books = new JsonArray();
+			if (books.All(b => TextOf(b) != book))
+				books.Add(book);
+		}
+
+		/// <summary>Whether a card uses a lorebook.</summary>
+		public static bool Uses(JsonObject card, string book) =>
+			((((card["data"] as JsonObject)?["extensions"] as JsonObject)?["sanctum"] as JsonObject)?["lorebooks"]
+				as JsonArray ?? new JsonArray()).Any(b => TextOf(b) == book);
+
+		/// <summary>Whether the card has the portrait in its set of images.</summary>
+		public static bool HasImage(JsonObject card) => Images(card).Any(IsOurs);
+
+		/// <summary>The same, also after it was taken off, or the card was exported without it.</summary>
+		public static bool HadImage(JsonObject card) => HasImage(card) || Ours(card)?[Image] != null;
+
+		/// <summary>
+		/// Puts the portrait in the card's set of images. False when there is another picture in its
+		/// place, which stays, and when it was there before and was taken off in Sanctum.
+		/// </summary>
+		public static bool AddImage(JsonObject card)
+		{
+			if (HasImage(card))
+				return true;
+			JsonObject ours = Inner(Inner(Inner(card, "data"), "extensions"), Extension);
+			if (ours[Image] != null || Images(card).Any(a => string.Equals(TextOf(a["name"])?.Trim(), ImageSet, StringComparison.OrdinalIgnoreCase)))
+				return false;
+			JsonObject data = Inner(card, "data");
+			if (!(data["assets"] is JsonArray assets))
+				data["assets"] = assets = new JsonArray();
+			assets.Add(new JsonObject
+			{
+				["type"] = ImageType,
+				["uri"] = Embedded + ImagePath,
+				["name"] = ImageSet,
+				["ext"] = "png"
+			});
+			ours[Image] = true;
+			return true;
+		}
+
+		private static IEnumerable<JsonObject> Images(JsonObject card) =>
+			((card["data"] as JsonObject)?["assets"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
+				.Where(a => TextOf(a["type"]) == ImageType);
+
+		private static bool IsOurs(JsonObject asset) => TextOf(asset["uri"]) == Embedded + ImagePath;
 
 		/// <summary>
 		/// Gives the fields of older cards their new keys and short titles, unless the title was
@@ -335,15 +489,32 @@ namespace SanctumBridge
 		/// Whether the card will say someone is under 18. An age that was written in Sanctum stays,
 		/// so it can differ from the one in the game.
 		/// </summary>
-		private bool SaysMinor(JsonObject card, CardHistory history, int revision) =>
-			new[] { Field + "age", Custom + "chronological_age" }.Any(part =>
+		public bool SaysMinor(JsonObject card, CardHistory history) =>
+			Minor || Ages.Any(part =>
 			{
 				JsonNode now = Read(card, part);
-				bool stays = Mark(now) != history.At(part, revision) || !CanWrite(card, part);
-				JsonNode age = stays ? now : this[part];
-				Match number = FirstNumber.Match(((age as JsonObject)?["value"] ?? age)?.ToString().Replace(",", "") ?? "");
-				return number.Success && double.Parse(number.Value, CultureInfo.InvariantCulture) < 18;
+				bool stays = Mark(now) != history.At(part, RevisionOf(card, history)) || !CanWrite(card, part);
+				return IsUnder18(stays ? now : this[part]);
 			});
+
+		/// <summary>The same for a card that stays as it is.</summary>
+		public static bool SaysMinor(JsonObject card) => Ages.Any(part => IsUnder18(Read(card, part)));
+
+		private static readonly string[] Ages = { Field + "age", Custom + "chronological_age" };
+
+		/// <summary>
+		/// Anything but a number could be any age ("18 months"), so that counts too. No age at all
+		/// doesn't.
+		/// </summary>
+		private static bool IsUnder18(JsonNode age)
+		{
+			string text = ((age as JsonObject)?["value"] ?? age)?.ToString().Trim() ?? "";
+			// Any digits, in any script.
+			string years = string.Concat(WholeNumber.Match(text).Groups["years"].Value.Where(char.IsDigit)
+				.Select(d => CharUnicodeInfo.GetDecimalDigitValue(d)));
+			return text.Length > 0 && !(double.TryParse(years, NumberStyles.None, CultureInfo.InvariantCulture,
+				out double number) && number >= 18);
+		}
 
 		private static JsonNode Emptied(JsonNode value) => value switch
 		{
@@ -379,7 +550,7 @@ namespace SanctumBridge
 		// ---------- marks ----------
 
 		/// <summary>The same for the same value, however it is written down.</summary>
-		private static string Mark(JsonNode value)
+		public static string Mark(JsonNode value)
 		{
 			if (IsEmpty(value))
 				return CardHistory.Nothing;

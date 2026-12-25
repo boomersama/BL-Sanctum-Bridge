@@ -7,10 +7,25 @@
 		<link rel="stylesheet" href="style.css" />
 	</head>
 	<body>
-		<main class="settings">
-			<section>
-				<h2>Send someone from RimWorld</h2>
-				<ol class="steps">
+		<main class="page">
+			<header class="head">
+				<h2 id="sent" tabindex="-1">People <span id="count" class="dim"></span></h2>
+				<input
+					id="find"
+					type="search"
+					placeholder="Find by name, colony or log"
+					aria-label="Find by name, colony or log"
+					autocomplete="off"
+					hidden
+				/>
+			</header>
+			<p id="empty" class="hint" hidden></p>
+			<div id="people"></div>
+			<p id="status" class="status" role="status" aria-live="polite"></p>
+
+			<details id="setup" class="help">
+				<summary>Send someone from RimWorld</summary>
+				<ol>
 					<li>
 						Run RimWorld on the computer Sanctum runs on, with the <b>[BL] Sanctum Bridge</b> mod.
 					</li>
@@ -20,23 +35,53 @@
 						cards.
 					</li>
 					<li>
-						Send them again to bring their card up to date. What you changed or deleted in Sanctum
-						stays that way.
+						Click the button again whenever you want to bring their card, portrait and log up to
+						date.
 					</li>
 				</ol>
 				<p id="port" class="hint" hidden></p>
-			</section>
-
-			<section>
-				<h2 id="sent" tabindex="-1">Sent so far <span id="count" class="count"></span></h2>
-				<p id="empty" class="hint" hidden>Nobody yet. They show up here once you send them.</p>
-				<p id="about" class="hint small" hidden>
-					Unlink someone to get a new card the next time you send them. The card they have now stays
-					in your gallery.
-				</p>
-				<ul id="people" class="people"></ul>
-				<p id="status" class="status" role="status" aria-live="polite"></p>
-			</section>
+			</details>
+			<details class="help">
+				<summary>What stays yours</summary>
+				<ul>
+					<li>What you write, change or delete in Sanctum stays that way, on the card and in the log.</li>
+					<li>
+						With a picture of your own on the card, the portrait from the game goes in its image set
+						<b>RimWorld</b>. Take that off the card, and it doesn't come back.
+					</li>
+					<li>
+						<b>Copy to persona</b> makes a card that is kept up to date too, also when you delete the
+						character. <b>Duplicate</b> makes a card that the game leaves alone.
+					</li>
+				</ul>
+			</details>
+			<details class="help">
+				<summary>How a log works in a chat</summary>
+				<ul>
+					<li>
+						Everyone has a lorebook of their own under <b>Lorebooks</b>, with an entry for each
+						thing that happened. It is linked to their card and persona.
+					</li>
+					<li>
+						The order of an entry is the moment it happened. When two people from the same game talk,
+						their logs become one story. An interaction between them is told once, and a battle from
+						each side.
+					</li>
+					<li>
+						The last events are always in the chat, up to 12, apart from small talk and hunts. Older
+						ones come up when one of the last 4 messages mentions someone else who was part of them.
+						Only the last 10 bits of small talk do that too, and earlier ones are switched off.
+					</li>
+					<li>
+						Those older events use up to 10% of the context, the newest first. You can change that
+						in the lorebook, for each person.
+					</li>
+					<li>
+						Romance and sex are only in a log when everyone in it is 18 or older. What is about
+						sex, such as from [RCP] Lovin', only comes up in a chat of two whose cards both say so.
+					</li>
+				</ul>
+			</details>
 		</main>
 		<script type="module" src="page.js"></script>
 	</body>

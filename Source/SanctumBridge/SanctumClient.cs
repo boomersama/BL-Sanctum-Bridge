@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -46,7 +47,7 @@ namespace SanctumBridge
 		public const string Plugin = "sanctum-bridge";
 
 		private const int MaxAnswer = 64 * 1024 * 1024;
-		private static readonly Regex CardId = new Regex("^[A-Za-z0-9_-]{1,100}$", RegexOptions.CultureInvariant);
+		private static readonly Regex Id = new Regex("^[A-Za-z0-9_-]{1,100}$", RegexOptions.CultureInvariant);
 		private static readonly JsonDocumentOptions Deep = new JsonDocumentOptions { MaxDepth = 256 };
 
 		private static readonly HttpClient Http = new HttpClient(new SocketsHttpHandler
@@ -105,39 +106,77 @@ namespace SanctumBridge
 
 		// ---------- cards ----------
 
-		public static bool IsCardId(string id) => id != null && CardId.IsMatch(id);
+		/// <summary>The two kinds of cards, as they are in Sanctum's addresses.</summary>
+		public const string Characters = "characters", Personas = "personas";
 
-		/// <summary>A character's card, or null when it was deleted.</summary>
-		public async Task<JsonObject> Card(string id)
+		/// <summary>Sanctum's ids of cards and lorebooks.</summary>
+		public static bool IsId(string id) => id != null && Id.IsMatch(id);
+
+		/// <summary>A card, or null when it was deleted.</summary>
+		public async Task<JsonObject> Card(string kind, string id)
 		{
-			Answer answer = await Ask(HttpMethod.Get, Character(id), null);
+			Answer answer = await Ask(HttpMethod.Get, At(kind, id), null);
 			return answer.Status == HttpStatusCode.NotFound ? null
 				: answer.Object()["card"] as JsonObject ?? throw new SanctumException(Problem.NotSanctum);
 		}
 
-		/// <summary>Makes a new character, and returns its id.</summary>
-		public async Task<string> Create(JsonObject card)
+		/// <summary>The ids of the cards that have a text in them somewhere.</summary>
+		public async Task<List<string>> CardsWith(string kind, string text)
 		{
-			Answer answer = await Ask(HttpMethod.Post, "characters", Json(new JsonObject { ["card"] = card }));
-			string id = CardParts.TextOf(answer.Object()["id"]);
-			return IsCardId(id) ? id : throw new SanctumException(Problem.NotSanctum);
+			Answer answer = await Ask(HttpMethod.Get,
+				kind + "?q=" + Uri.EscapeDataString("\"" + text.Replace("\"", "\" \"") + "\""), null);
+			return answer.List().Select(CardParts.TextOf).Where(IsId).ToList();
 		}
 
-		public async Task Save(string id, JsonObject card) =>
-			(await Ask(HttpMethod.Put, Character(id), Json(card))).Object();
+		/// <summary>Makes a new character, and returns its id.</summary>
+		public Task<string> Create(JsonObject card) => New(Characters, "card", card);
 
-		public async Task<byte[]> Picture(string id) =>
-			(await Ask(HttpMethod.Get, Character(id) + "/image", null)).Good().Body;
+		public async Task Save(string kind, string id, JsonObject card) =>
+			(await Ask(HttpMethod.Put, At(kind, id), Json(card))).Object();
 
-		public async Task SetPicture(string id, byte[] png)
+		public async Task<byte[]> Picture(string kind, string id) =>
+			(await Ask(HttpMethod.Get, At(kind, id) + "/image", null)).Good().Body;
+
+		public async Task SetPicture(string kind, string id, byte[] png) =>
+			(await Ask(HttpMethod.Put, At(kind, id) + "/image", Png(png))).Object();
+
+		/// <summary>Another picture of a card, next to the one on it.</summary>
+		public async Task SetImage(string kind, string id, byte[] png) =>
+			(await Ask(HttpMethod.Put, At(kind, id) + "/assets/" + CardParts.ImagePath, Png(png))).Object();
+
+		// ---------- lorebooks ----------
+
+		private const string Books = "lorebooks";
+
+		/// <summary>A lorebook, or null when it was deleted.</summary>
+		public async Task<JsonObject> Book(string id)
+		{
+			Answer answer = await Ask(HttpMethod.Get, At(Books, id), null);
+			return answer.Status == HttpStatusCode.NotFound ? null : answer.Object();
+		}
+
+		/// <summary>Makes a new lorebook in Sanctum's library, and returns its id.</summary>
+		public Task<string> CreateBook(JsonObject book) => New(Books, "book", book);
+
+		public async Task SaveBook(string id, JsonObject book) =>
+			(await Ask(HttpMethod.Put, At(Books, id), Json(book))).Object();
+
+		private async Task<string> New(string kind, string name, JsonObject what)
+		{
+			Answer answer = await Ask(HttpMethod.Post, kind, Json(new JsonObject { [name] = what }));
+			string id = CardParts.TextOf(answer.Object()["id"]);
+			return IsId(id) ? id : throw new SanctumException(Problem.NotSanctum);
+		}
+
+		private static string At(string kind, string id) =>
+			IsId(id) ? kind + "/" + id : throw new ArgumentException("Not an id");
+
+		private static HttpContent Png(byte[] png)
 		{
 			ByteArrayContent picture = new ByteArrayContent(png);
 			picture.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-			(await Ask(HttpMethod.Put, Character(id) + "/image", picture)).Object();
+			return picture;
 		}
-
-		private static string Character(string id) =>
-			IsCardId(id) ? "characters/" + id : throw new ArgumentException("Not a card's id");
 
 		// ---------- asking ----------
 
@@ -183,22 +222,25 @@ namespace SanctumBridge
 				: throw Refusal();
 
 			/// <summary>A good answer's JSON object.</summary>
-			public JsonObject Object() => Good().Read() ?? throw new SanctumException(Problem.NotSanctum);
+			public JsonObject Object() => Good().Read() as JsonObject ?? throw new SanctumException(Problem.NotSanctum);
+
+			/// <summary>A good answer's JSON list.</summary>
+			public JsonArray List() => Good().Read() as JsonArray ?? throw new SanctumException(Problem.NotSanctum);
 
 			/// <summary>Sanctum always says why. What doesn't, isn't Sanctum.</summary>
 			public SanctumException Refusal()
 			{
-				string message = CardParts.TextOf(Read()?["message"]);
+				string message = CardParts.TextOf((Read() as JsonObject)?["message"]);
 				return string.IsNullOrEmpty(message) || Status == HttpStatusCode.NotFound
 					? new SanctumException(Problem.NotSanctum)
 					: new SanctumException(Problem.Refused, message);
 			}
 
-			private JsonObject Read()
+			private JsonNode Read()
 			{
 				try
 				{
-					return JsonNode.Parse(Body, null, Deep) as JsonObject;
+					return JsonNode.Parse(Body, null, Deep);
 				}
 				catch (JsonException)
 				{
