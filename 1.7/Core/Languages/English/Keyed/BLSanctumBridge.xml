@@ -33,26 +33,26 @@
 	<BLSanctumBridge.Settings.Connected>Connected to Sanctum. The plugin is on.</BLSanctumBridge.Settings.Connected>
 	<BLSanctumBridge.Settings.TestFailed>The test failed. The log has the details.</BLSanctumBridge.Settings.TestFailed>
 
-	<!-- The card. {0}: a label, {1}: what it says -->
-	<BLSanctumBridge.Line>{0}: {1}</BLSanctumBridge.Line>
+	<!-- The card. Entry is for everything with a name and something to say about it ("Kind: Vera is ...") -->
+	<BLSanctumBridge.Entry>{0}: {1}</BLSanctumBridge.Entry>
 	<BLSanctumBridge.Notes>Sent from RimWorld with [BL] Sanctum Bridge. Colony: {0}. Date: {1}.</BLSanctumBridge.Notes>
 	<BLSanctumBridge.BirthDate>{0} of {1}, {2}</BLSanctumBridge.BirthDate>
-	<BLSanctumBridge.RaceXenotype>{0} ({1})</BLSanctumBridge.RaceXenotype>
-	<BLSanctumBridge.RoyalTitle>{0} of {1} (honor: {2})</BLSanctumBridge.RoyalTitle>
+	<BLSanctumBridge.RoyalTitle>{0}, honor {1}</BLSanctumBridge.RoyalTitle>
+	<BLSanctumBridge.Status.Prisoner>Prisoner</BLSanctumBridge.Status.Prisoner>
+	<BLSanctumBridge.Status.Slave>Slave</BLSanctumBridge.Status.Slave>
 	<BLSanctumBridge.SkillTitle>{0} skill</BLSanctumBridge.SkillTitle>
 	<BLSanctumBridge.Suppressed>{0} (suppressed)</BLSanctumBridge.Suppressed>
-	<BLSanctumBridge.LikesColor>the color {0}</BLSanctumBridge.LikesColor>
-	<BLSanctumBridge.Passion.Minor>{0} (interested)</BLSanctumBridge.Passion.Minor>
-	<BLSanctumBridge.Passion.Major>{0} (burning passion)</BLSanctumBridge.Passion.Major>
+	<BLSanctumBridge.Passion.Minor>Interested</BLSanctumBridge.Passion.Minor>
+	<BLSanctumBridge.Passion.Major>Burning passion</BLSanctumBridge.Passion.Major>
 
-	<BLSanctumBridge.Field.name>Name</BLSanctumBridge.Field.name>
 	<BLSanctumBridge.Field.age>Age</BLSanctumBridge.Field.age>
 	<BLSanctumBridge.Field.chronological_age>Chronological age</BLSanctumBridge.Field.chronological_age>
 	<BLSanctumBridge.Field.born>Born</BLSanctumBridge.Field.born>
 	<BLSanctumBridge.Field.sex>Sex</BLSanctumBridge.Field.sex>
 	<BLSanctumBridge.Field.race>Race</BLSanctumBridge.Field.race>
-	<BLSanctumBridge.Field.colony_title>Title</BLSanctumBridge.Field.colony_title>
+	<BLSanctumBridge.Field.colony_title>Colony title</BLSanctumBridge.Field.colony_title>
 	<BLSanctumBridge.Field.kind>Kind</BLSanctumBridge.Field.kind>
+	<BLSanctumBridge.Field.status>Status</BLSanctumBridge.Field.status>
 	<BLSanctumBridge.Field.faction>Faction</BLSanctumBridge.Field.faction>
 	<BLSanctumBridge.Field.other_factions>Other factions</BLSanctumBridge.Field.other_factions>
 	<BLSanctumBridge.Field.ideoligion>Ideoligion</BLSanctumBridge.Field.ideoligion>
@@ -66,26 +66,39 @@
 	<BLSanctumBridge.Field.adulthood>Adulthood</BLSanctumBridge.Field.adulthood>
 	<BLSanctumBridge.Field.traits>Traits</BLSanctumBridge.Field.traits>
 	<BLSanctumBridge.Field.incapable_of>Incapable of</BLSanctumBridge.Field.incapable_of>
-	<BLSanctumBridge.Field.skills>Skills (0 to 20)</BLSanctumBridge.Field.skills>
 	<BLSanctumBridge.Field.passions>Passions</BLSanctumBridge.Field.passions>
 	<BLSanctumBridge.Field.favorite_color>Favorite color</BLSanctumBridge.Field.favorite_color>
 	<BLSanctumBridge.Field.abilities>Abilities</BLSanctumBridge.Field.abilities>
 	<BLSanctumBridge.Field.xenotype>Xenotype</BLSanctumBridge.Field.xenotype>
 	<BLSanctumBridge.Field.genes>Genes</BLSanctumBridge.Field.genes>
+	<BLSanctumBridge.Field.records_time>Records: Time</BLSanctumBridge.Field.records_time>
+	<BLSanctumBridge.Field.records_misc>Records: Misc</BLSanctumBridge.Field.records_misc>
+	<BLSanctumBridge.Field.lovin_penis>Penis</BLSanctumBridge.Field.lovin_penis>
+	<BLSanctumBridge.Field.lovin_vagina>Vagina</BLSanctumBridge.Field.lovin_vagina>
+	<BLSanctumBridge.Field.lovin_breasts>Breasts</BLSanctumBridge.Field.lovin_breasts>
+	<BLSanctumBridge.Field.lovin_hero>Hero</BLSanctumBridge.Field.lovin_hero>
+	<BLSanctumBridge.Field.lovin_attracted_to>Attracted to</BLSanctumBridge.Field.lovin_attracted_to>
+	<BLSanctumBridge.Field.lovin_sexual_preference>Sexual preference</BLSanctumBridge.Field.lovin_sexual_preference>
+	<BLSanctumBridge.Field.lovin_lovers>Lovers</BLSanctumBridge.Field.lovin_lovers>
+	<BLSanctumBridge.Field.lovin_times>Lovin' times</BLSanctumBridge.Field.lovin_times>
+	<BLSanctumBridge.Field.lovin_gave_vaginal>Gave vaginal</BLSanctumBridge.Field.lovin_gave_vaginal>
+	<BLSanctumBridge.Field.lovin_received_vaginal>Received vaginal</BLSanctumBridge.Field.lovin_received_vaginal>
+	<BLSanctumBridge.Field.lovin_gave_oral>Gave oral</BLSanctumBridge.Field.lovin_gave_oral>
+	<BLSanctumBridge.Field.lovin_received_oral>Received oral</BLSanctumBridge.Field.lovin_received_oral>
+	<BLSanctumBridge.Field.lovin_gave_anal>Gave anal</BLSanctumBridge.Field.lovin_gave_anal>
+	<BLSanctumBridge.Field.lovin_received_anal>Received anal</BLSanctumBridge.Field.lovin_received_anal>
+	<BLSanctumBridge.Field.lovin_masturbation>Masturbation</BLSanctumBridge.Field.lovin_masturbation>
 
 	<!-- Names of other parts of the card, for "Kept your own changes to" -->
 	<BLSanctumBridge.Part.picture>Portrait</BLSanctumBridge.Part.picture>
 	<BLSanctumBridge.Part.name>Name</BLSanctumBridge.Part.name>
 	<BLSanctumBridge.Part.nickname>Nickname</BLSanctumBridge.Part.nickname>
-	<BLSanctumBridge.Part.description>Description</BLSanctumBridge.Part.description>
-	<BLSanctumBridge.Part.personality>Personality</BLSanctumBridge.Part.personality>
 	<BLSanctumBridge.Part.creator_notes>Creator notes</BLSanctumBridge.Part.creator_notes>
 	<BLSanctumBridge.Part.tags>Tags</BLSanctumBridge.Part.tags>
+	<BLSanctumBridge.Part.story_template>Context template</BLSanctumBridge.Part.story_template>
 	<BLSanctumBridge.Field.first_name>First name</BLSanctumBridge.Field.first_name>
 	<BLSanctumBridge.Field.last_name>Last name</BLSanctumBridge.Field.last_name>
 	<BLSanctumBridge.Field.pronouns>Pronouns</BLSanctumBridge.Field.pronouns>
-	<BLSanctumBridge.Field.temperament>Temperament</BLSanctumBridge.Field.temperament>
-	<BLSanctumBridge.Field.likes>Likes</BLSanctumBridge.Field.likes>
 
 	<!-- Looks -->
 	<BLSanctumBridge.Looks.Build>Build: {0}</BLSanctumBridge.Looks.Build>

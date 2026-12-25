@@ -11,10 +11,17 @@ using Verse;
 namespace SanctumBridge
 {
 	/// <summary>
-	/// A pawn as a Sanctum card. What Sanctum has a field for goes there, everything else on the
-	/// Bio tab becomes a custom field. The description points at the fields ({{char::age}}), so
-	/// it follows along when one of them changes in Sanctum. It is read once, on the click.
-	/// <see cref="CardParts"/> makes what comes from here safe for a card.
+	/// A pawn as a Sanctum card. What Sanctum has a field for goes there, everything else becomes
+	/// a custom field, all by the same rules:
+	/// - Each fact is in one field only. What the game doesn't know stays empty, for the player to
+	///   write: description, personality, temperament, likes.
+	/// - A field is text, or a number when it is only a number.
+	/// - Several names go on one line, with commas. Several things that each have something to say
+	///   get a line each. A name and what it says always have a colon between them, see Entry().
+	/// - A title is short, and the key is the same words. Titles, names and what they say start with
+	///   a capital letter.
+	/// It is read once, on the click. <see cref="CardParts"/> makes what comes from here safe for a
+	/// card, and <see cref="CardStory"/> gives the fields to the model.
 	/// </summary>
 	internal class PawnCard
 	{
@@ -24,7 +31,6 @@ namespace SanctumBridge
 
 		private readonly Pawn pawn;
 		private readonly Dictionary<string, string> labels = new Dictionary<string, string>();
-		private readonly StringBuilder description = new StringBuilder();
 
 		public CardParts Parts { get; } = new CardParts();
 		public string ShortName { get; }
@@ -61,9 +67,9 @@ namespace SanctumBridge
 				Parts.StandInName = true;
 			}
 
-			Parts.AddText("description", description.ToString());
 			Parts.AddText("creator_notes", Notes());
 			Parts.AddTags("RimWorld");
+			Parts.AddStory(CardStory.Template);
 		}
 
 		/// <summary>What Sanctum calls a part of the card ("custom.traits"), in the player's words.</summary>
@@ -85,9 +91,6 @@ namespace SanctumBridge
 
 		/// <summary>The same for names and titles, which are kept short.</summary>
 		public static string Label(string text) => Cut(text, MaxLabel);
-
-		/// <summary>The same for a name or label that goes right into one of the card's texts.</summary>
-		private static string NoBraces(string text) => CardText.NoBraces(Clean(text));
 
 		private static string Cut(string text, int length)
 		{
@@ -135,36 +138,35 @@ namespace SanctumBridge
 			return key;
 		}
 
-		/// <summary>A custom field with text, and its line in the description. Nothing when it's empty.</summary>
-		private void Text(string key, string value, bool describe = true)
+		/// <summary>A custom field. Nothing when it's empty.</summary>
+		private void Text(string key, string value)
 		{
 			string title = Title(key);
-			key = KeyFor(key, title);
-			if (Parts.AddCustom(key, title, Clean(value)) && describe)
-				Line(title, Macro(key));
+			Parts.AddCustom(KeyFor(key, title), title, Clean(value));
 		}
 
-		private void List(string key, IEnumerable<string> values, bool describe = true)
-		{
-			string title = Title(key);
-			key = KeyFor(key, title);
-			if (Parts.AddCustom(key, title, values.Select(Clean)) && describe)
-				Line(title, Macro(key));
-		}
+		private void Number(string key, string title, double value) =>
+			Parts.AddCustom(KeyFor(key, title), title, value);
 
-		/// <summary>One of Sanctum's own fields, and its line in the description.</summary>
-		private void Field(string key, string value, bool describe = true)
-		{
-			if (Parts.AddField(key, Clean(value)) && describe)
-				Line(Title(key), Macro(key));
-		}
-
-		private void Line(string title, string text) =>
-			description.Append("BLSanctumBridge.Line".Translate(title, "\u0001").Resolve().Replace("\u0001", text)).Append('\n');
+		/// <summary>One of Sanctum's own fields.</summary>
+		private void Field(string key, string value) => Parts.AddField(key, Clean(value));
 
 		private static string Title(string key) => ("BLSanctumBridge.Field." + key).Translate();
 
-		private static string Macro(string key) => "{{char::" + key + "}}";
+		/// <summary>A name and what there is to say about it, the same way everywhere.</summary>
+		private static string Entry(string name, string about)
+		{
+			name = Label(name);
+			// One line each, also when the game's text has several paragraphs.
+			about = CardText.Label(Clean(about)).CapitalizeFirst();
+			return about.Length == 0 ? name
+				: "BLSanctumBridge.Entry".Translate(name, "\u0001").Resolve().Replace("\u0001", about);
+		}
+
+		private static string Names(IEnumerable<string> names) =>
+			string.Join(", ", names.Select(Label).Where(n => n.Length > 0).Distinct());
+
+		private static string Lines(IEnumerable<string> entries) => string.Join("\n", entries.Distinct());
 
 		/// <summary>A key as Sanctum makes them: lowercase letters, digits and single underscores.</summary>
 		private static string KeyOf(string text, string ending = "")
@@ -204,13 +206,12 @@ namespace SanctumBridge
 			{
 				full = Label((name.First + " " + name.Last).Trim());
 				nick = Label(name.Nick);
-				Field("first_name", NoBraces(name.First), describe: false);
-				Field("last_name", NoBraces(name.Last), describe: false);
+				Field("first_name", name.First);
+				Field("last_name", name.Last);
 			}
 			Parts.AddLabel("name", full.Length > 0 ? full : ShortName);
 			if (nick != full)
 				Parts.AddLabel("nickname", nick);
-			Line(Title("name"), NoBraces(pawn.Name?.ToStringFull ?? ShortName));
 		}
 
 		private void Basics()
@@ -219,21 +220,20 @@ namespace SanctumBridge
 			// "34", and for a baby "2 quadrums", as the Bio tab says it.
 			Field("age", pawn.ageTracker.AgeBiologicalYearsFloat.ToStringApproxAge());
 			if (pawn.ageTracker.AgeChronologicalYears != pawn.ageTracker.AgeBiologicalYears)
-				Text("chronological_age", pawn.ageTracker.AgeChronologicalYears.ToString());
+				Number("chronological_age", Title("chronological_age"), pawn.ageTracker.AgeChronologicalYears);
 			Text("born", "BLSanctumBridge.BirthDate".Translate(
 				Find.ActiveLanguageWorker.OrdinalNumber(pawn.ageTracker.BirthDayOfSeasonZeroBased + 1),
-				pawn.ageTracker.BirthQuadrum.Label(), pawn.ageTracker.BirthYear), describe: false);
+				pawn.ageTracker.BirthQuadrum.Label(), pawn.ageTracker.BirthYear));
 			Field("sex", gender.GetLabel().CapitalizeFirst());
 			Parts.AddPronouns(Clean(gender.GetPronoun()), Clean(gender.GetObjective()), Clean(gender.GetPossessive()));
-			string race = pawn.def.LabelCap;
-			if (ModsConfig.BiotechActive && pawn.genes != null)
-				race = "BLSanctumBridge.RaceXenotype".Translate(race, pawn.genes.XenotypeLabel);
-			Field("race", race);
+			Field("race", pawn.def.LabelCap);
 			if (!pawn.story.title.NullOrEmpty())
 				Text("colony_title", pawn.story.TitleCap);
-			// The Bio tab says "archer chief" and the like for people of other factions.
-			if (pawn.Faction != null && !pawn.Faction.IsPlayer)
+			// The Bio tab says "archer chief" or "wild man" for people who are not of the colony.
+			if (pawn.Faction == null || !pawn.Faction.IsPlayer)
 				Text("kind", pawn.KindLabel.CapitalizeFirst());
+			if (pawn.guest != null && (pawn.guest.IsPrisoner || pawn.guest.IsSlave))
+				Text("status", ("BLSanctumBridge.Status." + (pawn.guest.IsPrisoner ? "Prisoner" : "Slave")).Translate());
 		}
 
 		private void Belonging()
@@ -243,30 +243,26 @@ namespace SanctumBridge
 			List<ExtraFaction> extra = new List<ExtraFaction>();
 			QuestUtility.GetExtraFactionsFromQuestParts(pawn, extra);
 			GuestUtility.GetExtraFactionsFromGuestStatus(pawn, extra);
-			List("other_factions", extra.Where(e => e.faction != null && e.faction != pawn.Faction)
-				.Select(e => e.faction.Name + " (" + e.factionType.GetLabel() + ")"));
+			Text("other_factions", Lines(extra.Where(e => e.faction != null && e.faction != pawn.Faction)
+				.Select(e => Entry(e.faction.Name, e.factionType.GetLabel()))));
 			if (ModsConfig.IdeologyActive && !Find.IdeoManager.classicMode && pawn.Ideo != null)
 			{
 				Text("ideoligion", pawn.Ideo.name);
 				Precept_Role role = pawn.Ideo.GetRole(pawn);
 				if (role != null)
 					Text("ideoligion_role", role.LabelForPawn(pawn).CapitalizeFirst());
-				Text("ideoligion_certainty", pawn.ideo.Certainty.ToStringPercent(), describe: false);
+				Text("ideoligion_certainty", pawn.ideo.Certainty.ToStringPercent());
 			}
 			if (pawn.royalty != null)
-				List("royal_titles", pawn.royalty.AllTitlesInEffectForReading.Select(t =>
-					"BLSanctumBridge.RoyalTitle".Translate(t.def.GetLabelCapFor(pawn), t.faction.Name,
-						pawn.royalty.GetFavor(t.faction)).Resolve()));
-			if (pawn.guest != null && !pawn.guest.Recruitable)
-			{
-				string title = Title("unwaveringly_loyal");
-				string key = KeyFor("unwaveringly_loyal", title);
-				Parts.AddCustom(key, title, true);
-				Line(title, Macro(key));
-			}
+				Text("royal_titles", Lines(pawn.royalty.AllTitlesInEffectForReading.Select(t =>
+					Entry(t.def.GetLabelCapFor(pawn), "BLSanctumBridge.RoyalTitle".Translate(t.faction.Name,
+						pawn.royalty.GetFavor(t.faction)).Resolve()))));
+			// A slave is in the colony's faction, but still loyal to the one they come from.
+			if (pawn.guest != null && !pawn.guest.Recruitable && pawn.HomeFaction is { Hidden: false, IsPlayer: false } home)
+				Text("unwaveringly_loyal", home.Name);
 			StringBuilder quests = new StringBuilder();
 			QuestUtility.AppendInspectStringsFromQuestParts(quests, pawn);
-			Text("quests", quests.ToString(), describe: false);
+			Text("quests", quests.ToString());
 		}
 
 		private void Looks()
@@ -278,7 +274,7 @@ namespace SanctumBridge
 		{
 			foreach (BackstoryDef story in pawn.story.AllBackstories)
 				Text(story.slot == BackstorySlot.Childhood ? "childhood" : "adulthood",
-					story.TitleCapFor(pawn.gender) + ". " + About(story.description));
+					Entry(story.TitleCapFor(pawn.gender), About(story.description)));
 		}
 
 		private string About(string text) => text.NullOrEmpty() ? "" :
@@ -286,15 +282,10 @@ namespace SanctumBridge
 
 		private void Traits()
 		{
-			List<Trait> traits = pawn.story.traits.TraitsSorted.ToList();
-			Field("temperament", traits.Where(t => !t.Suppressed).Select(t => Clean(t.LabelCap))
-				.ToCommaList(emptyIfNone: true), describe: false);
-			Text("traits", traits.Select(t => TraitLabel(t) + ": " + About(t.CurrentData.description)).ToLineList(),
-				describe: false);
-			if (traits.Count > 0)
-				Parts.AddText("personality", Macro("traits"));
-			List("incapable_of", pawn.CombinedDisabledWorkTags.GetAllSelectedItems<WorkTags>()
-				.Where(t => t != WorkTags.None).Select(t => t.LabelTranslated().CapitalizeFirst()));
+			Text("traits", Lines(pawn.story.traits.TraitsSorted
+				.Select(t => Entry(TraitLabel(t), About(t.CurrentData.description)))));
+			Text("incapable_of", Names(pawn.CombinedDisabledWorkTags.GetAllSelectedItems<WorkTags>()
+				.Where(t => t != WorkTags.None).Select(t => t.LabelTranslated().CapitalizeFirst())));
 		}
 
 		/// <summary>The Bio tab grays out a trait that a gene holds back; here a word does that.</summary>
@@ -306,103 +297,102 @@ namespace SanctumBridge
 			// The Bio tab has none of this for babies: "Skills develop later during childhood".
 			if (pawn.DevelopmentalStage.Baby())
 				return;
-			List<string> levels = new List<string>();
 			List<string> passions = new List<string>();
-			List<string> likes = new List<string>();
 			foreach (SkillRecord skill in pawn.skills.skills
 				.OrderByDescending(s => s.def.listOrder))
 			{
 				if (skill.TotallyDisabled)
 					continue;
-				string label = Clean(skill.def.skillLabel.CapitalizeFirst());
-				string title = "BLSanctumBridge.SkillTitle".Translate(label);
-				string key = KeyFor(KeyOf(skill.def.defName, "_skill"), title);
-				Parts.AddCustom(key, title, skill.GetLevel());
-				levels.Add(NoBraces(label) + " " + Macro(key));
+				string label = Label(skill.def.skillLabel.CapitalizeFirst());
+				Number(KeyOf(skill.def.defName, "_skill"), "BLSanctumBridge.SkillTitle".Translate(label), skill.GetLevel());
 				if (skill.passion == Passion.None)
 					continue;
 				string passion = "BLSanctumBridge.Passion." + skill.passion;
-				passions.Add(HasText(passion) ? passion.Translate(label).ToString() : label);
-				likes.Add(label);
+				if (HasText(passion) || !IsAversion(skill))
+					passions.Add(Entry(label, HasText(passion) ? passion.Translate().ToString() : ""));
 			}
-			if (levels.Count > 0)
-				Line(Title("skills"), levels.ToCommaList());
-			List("passions", passions);
+			Text("passions", Lines(passions));
 			if (ModsConfig.IdeologyActive && pawn.story.favoriteColor != null)
-			{
-				string color = Clean(pawn.story.favoriteColor.label);
-				Text("favorite_color", color);
-				if (color.Length > 0)
-					likes.Add("BLSanctumBridge.LikesColor".Translate(color).ToString());
-			}
-			Parts.AddField("likes", likes);
+				Text("favorite_color", pawn.story.favoriteColor.label.CapitalizeFirst());
 		}
+
+		/// <summary>
+		/// Some mods have a "passion" for what someone can't stand. It helps no more than having none.
+		/// </summary>
+		private bool IsAversion(SkillRecord skill) => skill.LearnRateFactor(true) <= pawn.skills.skills
+			.Where(s => s.passion == Passion.None).Select(s => s.LearnRateFactor(true))
+			.DefaultIfEmpty(SkillRecord.LearnFactorPassionNone).Min();
 
 		private void Abilities()
 		{
 			if (pawn.abilities != null)
-				List("abilities", pawn.abilities.AllAbilitiesForReading.Where(a => a.def.showOnCharacterCard)
-					.OrderBy(a => a.def.level).ThenBy(a => a.def.EntropyGain).Select(a => a.def.LabelCap.ToString()));
+				Text("abilities", Names(pawn.abilities.AllAbilitiesForReading.Where(a => a.def.showOnCharacterCard)
+					.OrderBy(a => a.def.level).ThenBy(a => a.def.EntropyGain).Select(a => a.def.LabelCap.ToString())));
 		}
 
 		private void Genes()
 		{
 			if (!ModsConfig.BiotechActive || pawn.genes == null)
 				return;
-			string about = pawn.genes.UniqueXenotype ? "" :
-				pawn.genes.Xenotype.descriptionShort ?? pawn.genes.Xenotype.description;
-			Text("xenotype", (pawn.genes.XenotypeLabelCap + ". " + Clean(about)).Trim());
-			// The genes for plain skin colors are all called "Skin color". The appearance has the color.
-			List("genes", pawn.genes.GenesListForReading.Where(g => g.Active
-				&& g.def.endogeneCategory != EndogeneCategory.Melanin).Select(g => g.LabelCap), describe: false);
+			// A baseliner is just a person, with nothing to say about it.
+			if (pawn.genes.UniqueXenotype || pawn.genes.Xenotype != XenotypeDefOf.Baseliner)
+				Text("xenotype", Entry(pawn.genes.XenotypeLabelCap, pawn.genes.UniqueXenotype ? "" :
+					pawn.genes.Xenotype.descriptionShort ?? pawn.genes.Xenotype.description));
+			Text("genes", Names(pawn.genes.GenesListForReading.Where(g => g.Active && !IsLook(g.def))
+				.Select(g => g.LabelCap)));
 		}
 
-		/// <summary>The Records tab of the info card, under the two headings it has there, without the zeros.</summary>
+		/// <summary>
+		/// A gene that only gives a build or a color, which the appearance has. Children have no build
+		/// of their own yet, and babies no hair.
+		/// </summary>
+		private bool IsLook(GeneDef gene)
+		{
+			if (gene.endogeneCategory == EndogeneCategory.Melanin)
+				return true;
+			if (gene.bodyType != null)
+				return pawn.DevelopmentalStage.Adult();
+			bool hair = gene.endogeneCategory == EndogeneCategory.HairColor || gene.hairColorOverride != null;
+			return (hair ? !pawn.DevelopmentalStage.Baby() : gene.skinColorOverride != null)
+				&& gene.biostatCpx == 0 && gene.biostatMet == 0;
+		}
+
+		/// <summary>The Records tab of the info card, a field for each of its columns, without the zeros.</summary>
 		private void Records()
 		{
-			List<KeyValuePair<string, string>> time = new List<KeyValuePair<string, string>>();
-			List<KeyValuePair<string, string>> misc = new List<KeyValuePair<string, string>>();
+			List<string> time = new List<string>(), misc = new List<string>();
 			foreach (RecordDef record in DefDatabase<RecordDef>.AllDefsListForReading.OrderBy(r => r.displayOrder))
 			{
 				if (record.type == RecordType.Time)
 				{
 					int ticks = pawn.records.GetAsInt(record);
 					if (ticks >= GenTicks.TicksPerRealSecond)
-						time.Add(KeyValuePair.Create(Label(record.LabelCap), ticks.ToStringTicksToPeriod()));
+						time.Add(Entry(record.LabelCap, ticks.ToStringTicksToPeriod()));
 					continue;
 				}
 				string number = pawn.records.GetValue(record).ToString("0.##");
 				if (number != "0")
-					misc.Add(KeyValuePair.Create(Label(record.LabelCap), number));
+					misc.Add(Entry(record.LabelCap, number));
 			}
-			AddRecords("records_time", "TimeRecordsCategory", time);
-			AddRecords("records_misc", "MiscRecordsCategory", misc);
-		}
-
-		private void AddRecords(string key, string heading, List<KeyValuePair<string, string>> records)
-		{
-			string title = "BLSanctumBridge.Line".Translate("TabRecords".Translate(), heading.Translate());
-			Parts.AddCustom(KeyFor(key, title), title, records);
+			Text("records_time", Lines(time));
+			Text("records_misc", Lines(misc));
 		}
 
 		/// <summary>One field for each line of the Lovin' tab.</summary>
 		private void Lovin()
 		{
-			foreach (LovinTab.Line line in LovinTab.Read(pawn))
-			{
-				string key = KeyFor(line.Key, line.Label);
-				if (line.Value is int number)
-					Parts.AddCustom(key, line.Label, number);
+			foreach ((string key, object value) in LovinTab.Read(pawn))
+				if (value is int number)
+					Number(key, Title(key), number);
 				else
-					Parts.AddCustom(key, line.Label, Clean((string)line.Value));
-			}
+					Text(key, ((string)value).CapitalizeFirst());
 		}
 
 		private string Notes()
 		{
 			Vector2 at = pawn.Tile.Valid ? Find.WorldGrid.LongLatOf(pawn.Tile) : Vector2.zero;
 			string date = GenDate.DateFullStringAt(GenTicks.TicksAbs, at);
-			return NoBraces("BLSanctumBridge.Notes".Translate(Colony, date));
+			return Clean("BLSanctumBridge.Notes".Translate(Colony, date));
 		}
 	}
 }

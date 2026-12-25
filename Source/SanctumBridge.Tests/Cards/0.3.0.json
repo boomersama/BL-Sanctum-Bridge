@@ -1,0 +1,207 @@
+{
+	"card": {
+		"spec": "chara_card_v3",
+		"spec_version": "3.0",
+		"data": {
+			"group_only_greetings": [],
+			"extensions": {
+				"sanctum": {
+					"version": 1,
+					"fields": {
+						"first_name": "Vera",
+						"last_name": "Okonkwo",
+						"age": "34",
+						"sex": "Female",
+						"pronouns": {
+							"subjective": "she",
+							"objective": "her",
+							"possessive": "her"
+						},
+						"race": "Human (baseliner)",
+						"appearance": "Build: average\nSkin: tan",
+						"temperament": "Kind, Jogger",
+						"likes": [
+							"Medicine",
+							"Plants",
+							"the color teal"
+						]
+					},
+					"custom_fields": [
+						{
+							"title": "Born",
+							"key": "born",
+							"type": "string",
+							"value": "3rd of Septober, 5466"
+						},
+						{
+							"title": "Kind",
+							"key": "kind",
+							"type": "string",
+							"value": "Archer chief"
+						},
+						{
+							"title": "Faction",
+							"key": "faction",
+							"type": "string",
+							"value": "New Hope"
+						},
+						{
+							"title": "Other factions",
+							"key": "other_factions",
+							"type": "array",
+							"value": [
+								"Shattered Empire (home faction)"
+							]
+						},
+						{
+							"title": "Unwaveringly loyal",
+							"key": "unwaveringly_loyal",
+							"type": "boolean",
+							"value": true
+						},
+						{
+							"title": "Childhood",
+							"key": "childhood",
+							"type": "string",
+							"value": "Vat-grown medic. Vera was grown in a vat."
+						},
+						{
+							"title": "Traits",
+							"key": "traits",
+							"type": "string",
+							"value": "Kind: Vera is kind.\nJogger: Vera runs."
+						},
+						{
+							"title": "Incapable of",
+							"key": "incapable_of",
+							"type": "array",
+							"value": [
+								"Violent",
+								"Hauling"
+							]
+						},
+						{
+							"title": "Medicine skill",
+							"key": "medicine_skill",
+							"type": "float",
+							"value": 12
+						},
+						{
+							"title": "Passions",
+							"key": "passions",
+							"type": "array",
+							"value": [
+								"Medicine (burning passion)",
+								"Plants (interested)"
+							]
+						},
+						{
+							"title": "Favorite color",
+							"key": "favorite_color",
+							"type": "string",
+							"value": "teal"
+						},
+						{
+							"title": "Xenotype",
+							"key": "xenotype",
+							"type": "string",
+							"value": "Baseliner. Baseline humans."
+						},
+						{
+							"title": "Genes",
+							"key": "genes",
+							"type": "array",
+							"value": [
+								"Red hair"
+							]
+						},
+						{
+							"title": "Records: Time",
+							"key": "records_time",
+							"type": "object",
+							"value": {
+								"Time as colonist": "2 years"
+							}
+						},
+						{
+							"title": "Records: Misc",
+							"key": "records_misc",
+							"type": "object",
+							"value": {
+								"Kills": "5"
+							}
+						},
+						{
+							"title": "Comfortable vaginal depth",
+							"key": "lovin_vaginal_depth",
+							"type": "string",
+							"value": "13 cm"
+						},
+						{
+							"title": "Romantic traits",
+							"key": "lovin_romantic_traits",
+							"type": "string",
+							"value": "Beautiful"
+						},
+						{
+							"title": "Different lovers",
+							"key": "lovin_lovers",
+							"type": "float",
+							"value": 3
+						}
+					]
+				},
+				"sanctum_bridge": {
+					"revision": 1
+				}
+			},
+			"name": "Vera Okonkwo",
+			"nickname": "Doc",
+			"personality": "{{char::traits}}",
+			"description": "Name: Vera 'Doc' Okonkwo\nAge: {{char::age}}\nSex: {{char::sex}}\nRace: {{char::race}}\nKind: {{char::kind}}\nFaction: {{char::faction}}\nChildhood: {{char::childhood}}\nIncapable of: {{char::incapable_of}}\nSkills (0 to 20): Medicine {{char::medicine_skill}}\nPassions: {{char::passions}}\nXenotype: {{char::xenotype}}",
+			"creator_notes": "Sent from RimWorld with [BL] Sanctum Bridge. Colony: New Hope. Date: 5th of Aprimay, 5500.",
+			"tags": [
+				"RimWorld"
+			]
+		}
+	},
+	"history": {
+		"revision": 1,
+		"parts": {
+			"name": "1:7VfGLsTlYn0KCFZBovGF",
+			"nickname": "1:-UD-4DC8wh79KJ8LZofn",
+			"field.first_name": "1:aE148QAtohgkzAS0Exbp",
+			"field.last_name": "1:SktwRsStU6URIT-P8UFV",
+			"field.age": "1:dyuBRWTclSNTuBeghjp1",
+			"custom.born": "1:LBE6vXT1PnYzu4qBoUd3",
+			"field.sex": "1:Qk-mDtQQcf9-5w9slVqZ",
+			"field.pronouns": "1:3J3ka3Wv6H7edj-USfvk",
+			"field.race": "1:NvzUNEs3LqaKvte6rFY9",
+			"custom.kind": "1:dp5KOhLKve8OQZx14UUF",
+			"custom.faction": "1:FMJWFz2Vm4PBXbL4mnmD",
+			"custom.other_factions": "1:cj6ppNZASgNNmdcMJkeR",
+			"custom.unwaveringly_loyal": "1:6UzQxPhhRfCvmNgGtxX1",
+			"field.appearance": "1:XmSr22O51TeA3gPpZXjV",
+			"custom.childhood": "1:-mW2VYNYR_wwouWVuajA",
+			"field.temperament": "1:_HArxr3wgsaXzR7mPcme",
+			"custom.traits": "1:HKPIUP_khWojmvFXnpvg",
+			"personality": "1:fEB676l57e8kyNujf8CQ",
+			"custom.incapable_of": "1:4-zcth96OjOX1t80U7nX",
+			"custom.medicine_skill": "1:AXFrISvs0uHkq81-SHqc",
+			"custom.passions": "1:f_WXGc_zdW7ZQeRMeW3g",
+			"custom.favorite_color": "1:vFgLGkayZNpOMixX32IG",
+			"field.likes": "1:ZSIvHkU7S31JXGkviWD6",
+			"custom.xenotype": "1:IsUVO_q7hVUQUTP1NQmH",
+			"custom.genes": "1:RLFx1TVEaz0-g8dBUGT4",
+			"custom.records_time": "1:HiPHvSZwA4HFWePD4KQl",
+			"custom.records_misc": "1:43nVf7GSP-hIkBRNsN7g",
+			"custom.lovin_vaginal_depth": "1:GSPvVEIDmDqYqiru2BVN",
+			"custom.lovin_romantic_traits": "1:sqL6FE7jwEdHvSMh0OC2",
+			"custom.lovin_lovers": "1:K_yORl0Kvqm-qG9z1-Or",
+			"description": "1:DjI96MoesSLMtzK7ZbiV",
+			"creator_notes": "1:uoQ0H52N2JpEWhiLleZk",
+			"tags": "1:vUz5dnGcpGlTDYelalYb"
+		},
+		"picture": ""
+	}
+}

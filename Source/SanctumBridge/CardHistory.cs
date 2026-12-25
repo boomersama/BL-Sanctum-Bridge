@@ -57,6 +57,13 @@ namespace SanctumBridge
 						: Array.Empty<string>()).Prepend(Revision + ":" + mark.Value).Take(Remembered));
 		}
 
+		/// <summary>What was sent under one name counts for another from now on.</summary>
+		public void Rename(string from, string to)
+		{
+			if (parts.Remove(from, out string marks))
+				parts.TryAdd(to, marks);
+		}
+
 		// ---------- to and from the plugin's storage ----------
 
 		public JsonObject ToJson()
