@@ -210,8 +210,7 @@ namespace SanctumBridge
 			if (kind == null || (entry is PlayLogEntry_Interaction && others.Count == 0))
 				return;
 			List<Pawn> people = others.Append(pawn).Where(p => p.RaceProps.Humanlike).ToList();
-			string text = PawnCard.Clean(entry.ToGameStringFromPOV(pawn));
-			string what = Subjects.Without(others.Append(pawn).SelectMany(AllNamesOf), text);
+			string text = PawnCard.Clean(entry.ToGameStringFromPOV(pawn)), what = WithoutNames(entry, text);
 			// Everything goes along at any age, but for this. Nobody under 18 is ever part of it.
 			bool sex = IsSex(kind, what), adults = sex || IsRomance(kind, what);
 			if (adults && !people.All(p => WasAdult(p, entry.Tick)))
@@ -319,7 +318,7 @@ namespace SanctumBridge
 		private static bool CanBeTold(LogEntry entry, Pawn pawn) =>
 			entry.GetConcerns().OfType<Pawn>().All(p => !p.RaceProps.Humanlike || WasAdult(p, entry.Tick))
 			|| !PartsOf(entry).Any(p => Subjects.IsPrivate(Subjects.WordsOf(p.def.defName)))
-				&& !Subjects.IsPrivate(entry.ToGameStringFromPOV(pawn));
+				&& !Subjects.IsPrivate(WithoutNames(entry, entry.ToGameStringFromPOV(pawn)));
 
 		/// <summary>Insects have a faction of their own.</summary>
 		private static bool IsGame(Pawn pawn) => pawn.RaceProps.Animal && (pawn.Faction == null || pawn.Faction.IsPlayer);
@@ -374,6 +373,9 @@ namespace SanctumBridge
 		}
 
 		/// <summary>Whatever the log can call someone.</summary>
+		private static string WithoutNames(LogEntry entry, string text) =>
+			Subjects.Without(entry.GetConcerns().OfType<Pawn>().SelectMany(AllNamesOf), text);
+
 		private static IEnumerable<string> AllNamesOf(Pawn pawn) => pawn.Name is NameTriple name
 			? new[] { pawn.LabelShort, name.First, name.Nick, name.Last } : new[] { pawn.LabelShort };
 

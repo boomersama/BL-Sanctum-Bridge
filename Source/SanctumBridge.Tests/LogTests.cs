@@ -885,6 +885,7 @@ namespace SanctumBridge.Tests
 			Export("card-0");
 			JsonNode own = sanctum.Cards["card-0"]["data"]["character_book"];
 			own["entries"].AsArray().Remove(In(own, "a"));
+			DeleteFrom(own, "today");
 			In(own, "b")["enabled"] = false;
 
 			await Send(Vera("35"), Existing.Update, All(Event("e", 50)));
@@ -893,6 +894,7 @@ namespace SanctumBridge.Tests
 			{
 				JsonNode book = sanctum.Books["book-0"];
 				Assert.Null(In(book, "a"));
+				Assert.Null(EntryOf(book, "today"));
 				Assert.False((bool)In(book, "b")["enabled"]);
 				Assert.True((bool)In(book, "c")["enabled"]);
 				Assert.Equal("first", (string)In(book, "d")["comment"]);
@@ -933,6 +935,157 @@ namespace SanctumBridge.Tests
 			Assert.Contains("(a)", own);
 			Assert.Contains("(b)", own);
 			Assert.Equal((string)Link["book"], Books(card));
+		}
+
+		private static JsonNode EntryOf(JsonNode book, string id) => book["entries"].AsArray()
+			.SingleOrDefault(e => (string)e["extensions"]?["sanctum_bridge"]?["event"] == id);
+
+		private static void DeleteFrom(JsonNode book, string id) => book["entries"].AsArray().Remove(EntryOf(book, id));
+
+		/// <summary>The card is exported, deleted and imported.</summary>
+		/// <returns>The log in it.</returns>
+		private JsonNode BringBack(string id = "card-0", string to = "back")
+		{
+			Copy(id, to, persona: false);
+			Export(to);
+			Delete(id);
+			return sanctum.Cards[to]["data"]["character_book"];
+		}
+
+		/// <summary>
+		/// The reader's own lorebook goes first in a file, and then nothing is left of the log's but its
+		/// entries. The same goes for an edited entry that stayed on the card the last time.
+		/// </summary>
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public async Task WhatWasDeletedNextToALorebookOfTheirOwnStaysAway(bool twice)
+		{
+			LogEvents log = Log(100, Event("a", 10), Event("b", 20), Event("c", 30));
+			await Send(Vera(), log: log);
+			JsonNode own;
+			if (twice)
+			{
+				EntryOf(BringBack(), "c")["comment"] = "edited";
+				await Send(Vera("35"), Existing.Update, log);
+				Assert.Equal("edited", Embedded("back"));
+				own = BringBack("back", "again");
+			}
+			else
+			{
+				sanctum.Cards["card-0"]["data"]["character_book"] = new JsonObject
+				{
+					["entries"] = new JsonArray(new JsonObject { ["comment"] = "mine", ["content"] = "Written in Sanctum" })
+				};
+				own = BringBack(to: "again");
+			}
+			DeleteFrom(own, "a");
+			for (int i = 0; i < 2; i++)
+			{
+				await Send(Vera("36"), Existing.Update, log);
+				Assert.Equal(("book-0", twice ? "edited" : "mine"), (Books("again"), Embedded("again")));
+				Assert.Null(EntryOf(sanctum.Books["book-0"], "a"));
+				Assert.NotNull(EntryOf(sanctum.Books["book-0"], "b"));
+			}
+		}
+
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public async Task WhatWasEditedAndSwitchedInAnImportedCardIsThatWay(bool before)
+		{
+			LogEvents log = Log(100, Event("a", 10), Event("b", 20));
+			await Send(Vera(), log: log);
+			if (before)
+				EntryOf(sanctum.Books["book-0"], "a")["comment"] = "edited";
+			JsonNode a = EntryOf(BringBack(), "a");
+			a["comment"] = "edited";
+			a["enabled"] = false;
+			await Send(Vera("35"), Existing.Update, log);
+			Assert.False((bool)EntryOf(sanctum.Books["book-0"], "a")["enabled"]);
+			Assert.Equal(before ? "" : "edited", Embedded("back"));
+			// And on again.
+			if (before)
+			{
+				EntryOf(BringBack("back", "again"), "a")["enabled"] = true;
+				await Send(Vera("36"), Existing.Update, log);
+				Assert.True((bool)EntryOf(sanctum.Books["book-0"], "a")["enabled"]);
+				Assert.Equal("", Embedded("again"));
+			}
+		}
+
+		/// <summary>Someone new has done little yet, and nothing in the card may be as it was.</summary>
+		[Theory]
+		[InlineData("off")]
+		[InlineData("edited")]
+		[InlineData("deleted")]
+		public async Task AnImportedCardWithAShortLogUsesTheLibraryAgain(string how)
+		{
+			await Send(Vera(), log: Log(100, Event("a", 10)));
+			Copy("card-0", "persona");
+			await Send(Vera("35"), Existing.Update);
+			JsonNode own = BringBack();
+			if (how == "off")
+				EntryOf(own, "a")["enabled"] = false;
+			else if (how == "edited")
+				EntryOf(own, "a")["comment"] = "edited";
+			else
+				DeleteFrom(own, "a");
+			Assert.Equal(2, (await Send(Vera("36"), Existing.Update, Log(200, Event("a", 10), Event("b", 120)))).Cards);
+			Assert.Equal(("book-0", how == "edited" ? how : ""), (Books("back"), Embedded("back")));
+			Assert.NotNull(EntryOf(sanctum.Books["book-0"], "b"));
+			Assert.Equal(how == "deleted", EntryOf(sanctum.Books["book-0"], "a") == null);
+		}
+
+		/// <summary>The file is from before the player went back to an earlier save.</summary>
+		[Fact]
+		public async Task WhatNeverHappenedLeavesAnImportedCardToo()
+		{
+			await Send(Vera(), log: Log(100000, Event("a", 10), Event("x", 90000)));
+			Copy("card-0", "back", persona: false);
+			Export("back");
+			await Send(Vera(), Existing.Update, Log(50000, Event("a", 10)));
+			Assert.Null(EntryOf(sanctum.Books["book-0"], "x"));
+			Delete("card-0");
+			await Send(Vera("35"), Existing.Update, Log(60000, Event("a", 10)));
+			Assert.Equal(("35", "book-0", ""), (Age("back"), Books("back"), Embedded("back")));
+			// It did, in the later save.
+			await Send(Vera("36"), Existing.Update, Log(100000, Event("a", 10), Event("x", 90000)));
+			Assert.NotNull(EntryOf(sanctum.Books["book-0"], "x"));
+			Assert.Equal("", (string)sanctum.Books["book-0"]["extensions"]["sanctum_bridge"]["undone"]);
+		}
+
+		[Fact]
+		public async Task ANewLogLeavesOutWhatWasDeletedInAnImportedCard()
+		{
+			LogEvents log = Log(100, Event("a", 10), Event("b", 20), Event("c", 30));
+			await Send(Vera(), log: log);
+			JsonNode own = BringBack();
+			sanctum.Books.Clear();
+			DeleteFrom(own, "a");
+			EntryOf(own, "b")["comment"] = "edited";
+			await Send(Vera("35"), Existing.Update, log);
+			Assert.Empty(sanctum.Books);
+			// "Start a new log" on the plugin's page.
+			Link.AsObject().Remove("book");
+			await Send(Vera("36"), Existing.Update, log);
+			string book = (string)Link["book"];
+			Assert.Equal((book, "edited"), (Books("back"), Embedded("back")));
+			Assert.True((bool)EntryOf(sanctum.Cards["back"]["data"]["character_book"], "b")["extensions"]["group_override"]);
+			Assert.Null(EntryOf(sanctum.Books[book], "a"));
+		}
+
+		/// <summary>There is nothing in it to know it by, but it still has the name.</summary>
+		[Fact]
+		public async Task AnImportedCardWithoutALogGoesBeforeADuplicate()
+		{
+			await Send(Vera());
+			Copy("card-0", "variant", persona: false);
+			sanctum.Cards["variant"]["data"]["name"] = "Vera (copy)";
+			BringBack();
+			Assert.Equal("Vera", (await Send(Vera("35"))).Name);
+			await Send(Vera("35"), Existing.Update);
+			Assert.Equal(("35", "34"), (Age("back"), Age("variant")));
 		}
 
 		/// <summary>The editor shows an imported card without a lorebook, so that is easily done.</summary>

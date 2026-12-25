@@ -190,7 +190,7 @@ namespace SanctumBridge
 				if (!(one && found.Count > 0) && (await Get(OtherThan(kind), id) ?? await Get(kind, id)) is { } copy
 					&& IsCopy(copy))
 					found.Add(copy);
-			Target last = null;
+			Target last = null, named = null;
 			foreach (string place in new[] { OtherThan(kind), kind })
 			{
 				if (found.Count > 0 && (one || place == found[0].Kind))
@@ -205,9 +205,10 @@ namespace SanctumBridge
 						found.Any(c => c.Kind == place));
 				found.AddRange(place == kind ? made.Take(1) : made);
 				last ??= others.FirstOrDefault();
+				named ??= others.FirstOrDefault(c => names.Contains(CardParts.NameOf(c.Card)));
 			}
 			if (found.Count == 0 && last != null)
-				found.Add(last);
+				found.Add(named ?? last);
 			// Personas are made from the character, so that is where new ones are looked for.
 			return found.OrderBy(c => c.Kind != SanctumClient.Characters).ToList();
 		}
@@ -333,14 +334,18 @@ namespace SanctumBridge
 				.Concat(log?.All.SelectMany(e => e.People) ?? Enumerable.Empty<string>()).Distinct().ToList();
 			await FindMinors(cards, people);
 			LogBook.Changes changes = new LogBook.Changes();
-			if (book != null)
+			bool taken = false;
+			void TakeBack()
 			{
-				bool taken = false;
 				foreach (Target card in cards)
 				{
 					card.Changed = CardParts.TakeBack(card.Card, id, book, out bool changed);
 					taken |= changed;
 				}
+			}
+			if (book != null)
+			{
+				TakeBack();
 				changes = LogBook.Update(book, log, minors);
 				if (changes.Any || taken)
 					await sanctum.SaveBook(id, book);
@@ -351,9 +356,13 @@ namespace SanctumBridge
 				changes = LogBook.Update(book, log, minors);
 				if (changes.Added == 0)
 					book = null;
-				link["book"] = book == null ? null : await sanctum.CreateBook(book);
+				link["book"] = id = book == null ? null : await sanctum.CreateBook(book);
 				link["log"] = book == null ? null : LogBook.Summary(book);
 				await Remember();
+				if (book != null)
+					TakeBack();
+				if (taken)
+					await sanctum.SaveBook(id, book);
 			}
 			sent.Events = changes.Added;
 			// A book without one was deleted in Sanctum, and that is what the page says.
