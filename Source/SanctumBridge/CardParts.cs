@@ -41,6 +41,9 @@ namespace SanctumBridge
 
 		private const string Field = "field.";
 		private const string Custom = "custom.";
+
+		/// <summary>Each tag from the game is a part of its own, so the reader's tags stay beside them.</summary>
+		private const string Tag = "tag.", Tags = "tags";
 		private const string Born = Custom + "born";
 		private static readonly Regex WholeNumber = new Regex(@"^(?<years>\d+|\d{1,3}(,\d{3})+)(\.\d+)?$",
 			RegexOptions.CultureInvariant);
@@ -112,8 +115,13 @@ namespace SanctumBridge
 		/// <summary>The only thing here that runs in Sanctum, so nothing from the game goes in it.</summary>
 		public void AddStory(string template) => Add(StoryPart, CardText.Tidy(template));
 
-		public void AddTags(params string[] tags) =>
-			Add("tags", new JsonArray(tags.Select(t => (JsonNode)CardText.Label(t)).ToArray()));
+		/// <param name="about">What the tag is about, such as "gender". There is one tag for each.</param>
+		public void AddTag(string about, string tag)
+		{
+			tag = CardText.Label(tag);
+			if (tag.Length > 0 && !order.Any(part => part.StartsWith(Tag) && IsTag(parts[part][0], tag)))
+				Add(Tag + about, new JsonArray(tag));
+		}
 
 		/// <summary>One of Sanctum's own fields.</summary>
 		public void AddField(string key, string value) => Add(Field + key, CardText.Plain(value));
@@ -208,14 +216,15 @@ namespace SanctumBridge
 					continue;
 				}
 				JsonNode value = this[part];
-				string news = Mark(value), now = Mark(Read(card, part)), sent = history.At(part, revision);
+				string sent = history.At(part, revision), news = Mark(value);
+				string now = Mark(part.StartsWith(Tag) ? TagOf(card, sent) : Read(card, part));
 				bool edited = now != sent, stays = edited || !CanWrite(card, part);
 				marks[part] = stays ? sent : news;
 				if (edited && value != null && news != now && news != sent)
 					changes.Kept.Add(part);
 				if (stays || news == now)
 					continue;
-				Write(card, part, value);
+				Write(card, part, value, sent);
 				changes.Any = true;
 			}
 			changes.Any |= Connect(card, kind, family, book);
@@ -365,6 +374,8 @@ namespace SanctumBridge
 		private bool Rename(JsonObject card, CardHistory history, int revision)
 		{
 			bool any = false, old = history.At(StoryPart, revision) == CardHistory.Nothing;
+			// Before 0.6, the only tag was "RimWorld".
+			history.Rename(Tags, Tag + "game");
 			foreach ((string key, string oldKey, string oldTitle) in Renamed)
 			{
 				if (oldKey != key)
@@ -434,9 +445,15 @@ namespace SanctumBridge
 		/// Writes one part, or empties it. A custom field that is empty goes, unless the reader gave
 		/// it another title or uses it: without the field, a macro shows up as it is written.
 		/// </summary>
-		private void Write(JsonObject card, string part, JsonNode value)
+		/// <param name="sent">The mark of what is there now, which is how a tag is found.</param>
+		private void Write(JsonObject card, string part, JsonNode value, string sent = CardHistory.Nothing)
 		{
 			JsonObject data = Inner(card, "data");
+			if (part.StartsWith(Tag))
+			{
+				WriteTag(data, TagOf(card, sent), value?[0]);
+				return;
+			}
 			JsonObject sanctum = Inner(Inner(data, "extensions"), "sanctum");
 			if (!part.StartsWith(Custom))
 			{
@@ -465,6 +482,28 @@ namespace SanctumBridge
 			// Its title and place in the list are the reader's to change.
 			custom["type"] = value["type"].DeepClone();
 			custom["value"] = value["value"].DeepClone();
+		}
+
+		// ---------- tags ----------
+
+		private static bool IsTag(JsonNode node, string tag) =>
+			string.Equals(TextOf(node)?.Trim(), tag, StringComparison.OrdinalIgnoreCase);
+
+		/// <summary>The tag that has this mark, in a list of its own, or null when it isn't on the card.</summary>
+		private static JsonNode TagOf(JsonObject card, string mark) =>
+			((card["data"] as JsonObject)?[Tags] as JsonArray ?? new JsonArray()).Where(t => TextOf(t) != null)
+				.Select(t => new JsonArray(t.DeepClone())).FirstOrDefault(t => Mark(t) == mark);
+
+		/// <summary>Puts one tag in the place of another. The rest of the tags are the reader's.</summary>
+		private static void WriteTag(JsonObject data, JsonNode old, JsonNode tag)
+		{
+			if (!(data[Tags] is JsonArray tags))
+				data[Tags] = tags = new JsonArray();
+			int at = old == null ? -1 : tags.ToList().FindIndex(t => TextOf(t) == TextOf(old[0]));
+			if (at >= 0)
+				tags.RemoveAt(at);
+			if (tag != null && !tags.Any(t => IsTag(t, TextOf(tag))))
+				tags.Insert(at >= 0 ? at : tags.Count, tag.DeepClone());
 		}
 
 		/// <summary>The title a field came with is the same words as its key.</summary>
