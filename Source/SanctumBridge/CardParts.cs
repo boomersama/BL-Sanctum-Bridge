@@ -42,7 +42,8 @@ namespace SanctumBridge
 		private const string Field = "field.";
 		private const string Custom = "custom.";
 		private const string Born = Custom + "born";
-		private static readonly Regex FirstNumber = new Regex(@"\d+", RegexOptions.CultureInvariant);
+		private static readonly Regex WholeNumber = new Regex(@"^(?<years>\d+|\d{1,3}(,\d{3})+)(\.\d+)?$",
+			RegexOptions.CultureInvariant);
 		private static readonly Regex NotInKeys = new Regex("[^a-z0-9]+", RegexOptions.CultureInvariant);
 
 		/// <summary>What versions before 0.4 put on a card and this one doesn't, as other fields say the same.</summary>
@@ -252,11 +253,7 @@ namespace SanctumBridge
 			if (book != null && TextOf(ours[Book]) != book)
 			{
 				ours[Book] = book;
-				JsonObject sanctum = Inner(extensions, "sanctum");
-				if (!(sanctum["lorebooks"] is JsonArray books))
-					sanctum["lorebooks"] = books = new JsonArray();
-				if (books.All(b => TextOf(b) != book))
-					books.Add(book);
+				AddBook(card, book);
 				any = true;
 			}
 			return any;
@@ -271,10 +268,12 @@ namespace SanctumBridge
 		/// makes the same kind of card, for the player to do something else with.
 		/// </summary>
 		public static bool IsOtherKind(JsonObject card, string kind) =>
-			TextOf(Ours(card)?[Kind]) is string was && was != kind && !IsDuplicate(card);
+			TextOf(Ours(card)?[Kind]) is string was && was != kind;
 
 		/// <summary>What Sanctum calls a duplicate, until the player does. The game's names have no brackets.</summary>
-		private static bool IsDuplicate(JsonObject card) => TextOf(Read(card, "name"))?.EndsWith(" (copy)") == true;
+		public static bool IsDuplicate(JsonObject card) => NameOf(card).EndsWith(" (copy)");
+
+		public static string NameOf(JsonObject card) => TextOf(Read(card, "name")) ?? "";
 
 		/// <summary>
 		/// The same for cards from before 0.5, which have no id: the name and the birthday have to do.
@@ -282,7 +281,34 @@ namespace SanctumBridge
 		/// <param name="names">What the pawn is called, and was called when it was last sent.</param>
 		public bool IsOldCopy(JsonObject card, IEnumerable<string> names) => Ours(card) is { } ours
 			&& ours[Family] == null && this[Born] != null && Mark(Read(card, Born)) == Mark(this[Born])
-			&& names.Contains(TextOf(Read(card, "name")));
+			&& names.Contains(NameOf(card));
+
+		/// <summary>The lorebook in the card itself, or null.</summary>
+		public static JsonObject BookIn(JsonObject card) => (card["data"] as JsonObject)?["character_book"] as JsonObject;
+
+		/// <summary>
+		/// Sanctum puts the lorebooks of a card in the card itself when it is exported, and takes the
+		/// links off. When that card is back, it has the log as it was then. This gives it the log in
+		/// the library again. False when it isn't such a card.
+		/// </summary>
+		public static bool TakeBack(JsonObject card, string book)
+		{
+			if (!(BookIn(card) is { } own) || Uses(card, book) || !LogBook.TakeOut(own))
+				return false;
+			if ((own["entries"] as JsonArray).Count == 0)
+				(card["data"] as JsonObject).Remove("character_book");
+			AddBook(card, book);
+			return true;
+		}
+
+		private static void AddBook(JsonObject card, string book)
+		{
+			JsonObject sanctum = Inner(Inner(Inner(card, "data"), "extensions"), "sanctum");
+			if (!(sanctum["lorebooks"] is JsonArray books))
+				sanctum["lorebooks"] = books = new JsonArray();
+			if (books.All(b => TextOf(b) != book))
+				books.Add(book);
+		}
 
 		/// <summary>Whether a card uses a lorebook.</summary>
 		public static bool Uses(JsonObject card, string book) =>
@@ -467,14 +493,18 @@ namespace SanctumBridge
 
 		private static readonly string[] Ages = { Field + "age", Custom + "chronological_age" };
 
-		/// <summary>An age in words could be any age, so that counts too. No age at all doesn't.</summary>
+		/// <summary>
+		/// Anything but a number could be any age ("18 months"), so that counts too. No age at all
+		/// doesn't.
+		/// </summary>
 		private static bool IsUnder18(JsonNode age)
 		{
-			string text = ((age as JsonObject)?["value"] ?? age)?.ToString().Replace(",", "").Trim() ?? "";
+			string text = ((age as JsonObject)?["value"] ?? age)?.ToString().Trim() ?? "";
 			// Any digits, in any script.
-			string number = string.Concat(FirstNumber.Match(text).Value.Select(d => CharUnicodeInfo.GetDecimalDigitValue(d)));
-			return text.Length > 0 && !(double.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture,
-				out double years) && years >= 18);
+			string years = string.Concat(WholeNumber.Match(text).Groups["years"].Value.Where(char.IsDigit)
+				.Select(d => CharUnicodeInfo.GetDecimalDigitValue(d)));
+			return text.Length > 0 && !(double.TryParse(years, NumberStyles.None, CultureInfo.InvariantCulture,
+				out double number) && number >= 18);
 		}
 
 		private static JsonNode Emptied(JsonNode value) => value switch

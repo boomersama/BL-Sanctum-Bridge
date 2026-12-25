@@ -540,6 +540,12 @@ namespace SanctumBridge.Tests
 		[InlineData("15", null, true)]
 		[InlineData("about 16 years", null, true)]
 		[InlineData("34", "5", true)]
+		[InlineData("34", "0", true)]
+		[InlineData("18 months", null, true)]
+		[InlineData("17,5", null, true)]
+		[InlineData("{{calc::2026-2010}}", null, true)]
+		[InlineData("born in 2010", null, true)]
+		[InlineData(" 34.5 ", "\u0663\u0664", false)]
 		[InlineData("18", "1,200", false)]
 		[InlineData("", null, false)]
 		public void GoesByTheAgeOnTheCard(string age, string chronological, bool minor)

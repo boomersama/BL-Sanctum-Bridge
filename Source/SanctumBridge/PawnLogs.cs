@@ -37,6 +37,11 @@ namespace SanctumBridge
 		/// about an animal go when it is butchered.
 		/// </summary>
 		private readonly HashSet<Battle> goingOn = new HashSet<Battle>();
+		/// <summary>
+		/// The numbers of lines about battles that go on, which are in the logs already: see
+		/// <see cref="BeforeLinesGo"/>.
+		/// </summary>
+		private HashSet<int> told = new HashSet<int>();
 
 		/// <summary>The game makes one for every save, also for those from before this mod.</summary>
 		public PawnLogs(Game game)
@@ -64,7 +69,7 @@ namespace SanctumBridge
 			LogEvents log = all.logs[pawn.thingIDNumber].Copy();
 			// What is going on right now, too. The next update has all of it.
 			foreach (Battle battle in Find.BattleLog.Battles.Where(b => !IsOver(b)))
-				Read(battle, pawn, log);
+				all.Read(battle, pawn, log);
 			string name = PawnCard.Label(pawn.LabelShortCap);
 			log.Now = GenTicks.TicksAbs;
 			log.Today = "BLSanctumBridge.Log.Today".Translate(DateOf(log.Now, pawn));
@@ -94,14 +99,19 @@ namespace SanctumBridge
 			foreach (Battle battle in battles)
 				if (!IsOver(battle))
 					goingOn.Add(battle);
-				else if (goingOn.Remove(battle) || EndOf(battle) > lastBattles)
-					foreach (Pawn pawn in ConcernsOf(battle).ToList())
-						if (logs.TryGetValue(pawn.thingIDNumber, out LogEvents log))
-							Read(battle, pawn, log);
+				else if (IsNew(battle))
+				{
+					Tell(battle);
+					goingOn.Remove(battle);
+					// Someone who joins the colony later gets all of it.
+					told.ExceptWith(battle.Entries.Select(e => e.LogID));
+				}
 			lastBattles = GenTicks.TicksAbs;
 			// One that became part of another isn't on the list any more.
 			if (goingOn.Count > 0)
 				goingOn.RemoveWhere(b => !battles.Contains(b));
+			else if (told.Count > 0)
+				told.Clear();
 
 			// The game uses these lists again while a line is read, so this needs its own.
 			foreach (Pawn pawn in PawnsFinder.AllMapsCaravansAndTravellingTransporters_Alive_OfPlayerFaction
@@ -116,9 +126,37 @@ namespace SanctumBridge
 			LogEvents log = logs[pawn.thingIDNumber] = new LogEvents { Since = GenTicks.TicksAbs };
 			foreach (LogEntry entry in Find.PlayLog.AllEntries.Where(e => e.LogID <= lastEntry && e.Concerns(pawn)))
 				Read(entry, pawn, log);
-			foreach (Battle battle in Find.BattleLog.Battles.Where(IsOver))
-				Read(battle, pawn, log);
+			foreach (Battle battle in Find.BattleLog.Battles)
+				Read(battle, pawn, log, !IsOver(battle));
 		}
+
+		/// <summary>Whether a battle that is over still has to be read.</summary>
+		private bool IsNew(Battle battle) => goingOn.Contains(battle) || EndOf(battle) > lastBattles;
+
+		/// <summary>Puts what isn't there yet of a battle in the logs of everyone who was part of it.</summary>
+		private void Tell(Battle battle)
+		{
+			foreach (Pawn pawn in ConcernsOf(battle).ToList())
+				if (logs.TryGetValue(pawn.thingIDNumber, out LogEvents log))
+					Read(battle, pawn, log);
+			told.UnionWith(battle.Entries.Select(e => e.LogID));
+		}
+
+		/// <summary>
+		/// The game drops an animal's lines when nothing is left of it, and that can be before the
+		/// battle is over. So the logs get what there is by then, and the rest as another event.
+		/// </summary>
+		internal static void BeforeLinesGo(Pawn gone) => Guarded(gone, () =>
+		{
+			PawnLogs all = Current.Game?.GetComponent<PawnLogs>();
+			if (all == null || !SanctumBridgeMod.Settings.logs)
+				return;
+			foreach (Battle battle in Find.BattleLog.Battles.Where(b => b.Concerns(gone) && (!IsOver(b) || all.IsNew(b))).ToList())
+			{
+				all.Tell(battle);
+				all.goingOn.Add(battle);
+			}
+		});
 
 		private static int EndOf(Battle battle) =>
 			battle.Entries.Count == 0 ? -1 : battle.Entries[0].Tick + Battle.TicksForBattleExit;
@@ -162,22 +200,41 @@ namespace SanctumBridge
 			if (kind == null || (entry is PlayLogEntry_Interaction && others.Count == 0))
 				return;
 			List<Pawn> people = others.Append(pawn).Where(p => p.RaceProps.Humanlike).ToList();
-			bool isFromMod = kind.modContentPack?.IsOfficialMod != true, adults = isFromMod || IsRomance(kind);
+			string text = PawnCard.Clean(entry.ToGameStringFromPOV(pawn));
+			// Everything goes along at any age, but for this. Nobody under 18 is ever part of it.
+			bool sex = IsSex(kind, text), adults = sex || IsRomance(kind, text);
 			if (adults && !people.All(p => WasAdult(p, entry.Tick)))
 				return;
-			LogEvent happened = Event(pawn, others, entry.Tick, entry.LogID + "|" + kind.defName, kind.LabelCap,
-				entry.ToGameStringFromPOV(pawn));
+			LogEvent happened = Event(pawn, others, entry.Tick, entry.LogID + "|" + kind.defName, kind.LabelCap, text);
 			happened.Everyday = IsEveryday(kind) || others.Any(p => !p.RaceProps.Humanlike);
-			// [RCP] Lovin' logs what it does this way. Nobody under 18 is ever sent with it.
 			happened.Adults = adults;
-			happened.Explicit = isFromMod;
+			happened.Explicit = sex;
 			if (adults)
 				happened.People = people.Select(PawnCard.SourceOf).ToList();
 			Add(log, happened);
 		});
 
-		private static bool IsRomance(InteractionDef kind) => kind.Worker is InteractionWorker_RomanceAttempt
-			|| kind.Worker is InteractionWorker_MarriageProposal || kind.Worker is InteractionWorker_Breakup;
+		/// <summary>Mods that are all about sex, whatever their interactions are called.</summary>
+		private static readonly string[] AdultMods = { "RCP.Lovin", "rim.job.world" };
+
+		private static bool IsSex(InteractionDef kind, string text)
+		{
+			// A mod can also change what the game's own interactions say.
+			if (Subjects.IsSex(text) || Subjects.IsSex(NameOf(kind)))
+				return true;
+			ModMetaData mod = IsFromMod(kind) ? kind.modContentPack?.ModMetaData : null;
+			return mod != null && AdultMods.Any(id => mod.SamePackageId(id, true)
+				|| mod.Dependencies.Any(d => id.Equals(d.packageId, StringComparison.OrdinalIgnoreCase)));
+		}
+
+		private static bool IsRomance(InteractionDef kind, string text) => kind.Worker is InteractionWorker_RomanceAttempt
+			|| kind.Worker is InteractionWorker_MarriageProposal || kind.Worker is InteractionWorker_Breakup
+			|| IsFromMod(kind) && Subjects.IsRomance(NameOf(kind), text);
+
+		private static bool IsFromMod(InteractionDef kind) => kind.modContentPack?.IsOfficialMod != true;
+
+		private static string NameOf(InteractionDef kind) =>
+			Subjects.WordsOf(kind.defName + " " + kind.label + " " + kind.Worker.GetType().Name);
 
 		/// <summary>Whether someone was 18 at the time, by both ages, however they grew up.</summary>
 		private static bool WasAdult(Pawn pawn, int tick)
@@ -191,13 +248,14 @@ namespace SanctumBridge
 		private static bool IsEveryday(InteractionDef kind) => kind.Worker is InteractionWorker_Chitchat
 			|| kind == InteractionDefOf.BuildRapport || kind == InteractionDefOf.ReduceWill
 			|| kind == InteractionDefOf.Suppress || kind == InteractionDefOf.BabyPlay
-			|| kind.defName.StartsWith("Lesson", StringComparison.Ordinal);
+			|| kind.defName.StartsWith("Lesson", StringComparison.Ordinal) || Subjects.IsSmallTalk(NameOf(kind));
 
 		// ---------- battles ----------
 
-		private static void Read(Battle battle, Pawn pawn, LogEvents log) => Guarded(battle, () =>
+		/// <param name="old">Reads what the logs have already, for someone new, and not the rest.</param>
+		private void Read(Battle battle, Pawn pawn, LogEvents log, bool old = false) => Guarded(battle, () =>
 		{
-			List<LogEntry> lines = Enumerable.Reverse(battle.Entries)
+			List<LogEntry> lines = Enumerable.Reverse(battle.Entries).Where(e => told.Contains(e.LogID) == old)
 				.Where(e => e.GetType().Assembly == typeof(LogEntry).Assembly && e.Concerns(pawn) && e.ShowInCompactView()).ToList();
 			if (lines.Count == 0)
 				return;
@@ -229,9 +287,18 @@ namespace SanctumBridge
 		/// <summary>Insects have a faction of their own.</summary>
 		private static bool IsGame(Pawn pawn) => pawn.RaceProps.Animal && (pawn.Faction == null || pawn.Faction.IsPlayer);
 
-		/// <summary>A deer that never had a chance is no news. One that puts up a fight is another matter.</summary>
-		private static bool IsBite(LogEntry entry) => entry is BattleLogEntry_MeleeCombat
-			&& entry.GetConcerns().FirstOrDefault() is Pawn pawn && pawn.RaceProps.Animal && pawn.Faction == null;
+		/// <summary>
+		/// A deer that never had a chance is no news. An animal that goes for a person or for one of
+		/// their animals is, even if it is the colony's own.
+		/// </summary>
+		private static bool IsBite(LogEntry entry)
+		{
+			if (!(entry is BattleLogEntry_MeleeCombat))
+				return false;
+			// Who hits comes first.
+			List<Pawn> two = entry.GetConcerns().OfType<Pawn>().ToList();
+			return two.Count == 2 && two[0].RaceProps.Animal && (two[1].RaceProps.Humanlike || two[1].Faction != null);
+		}
 
 		/// <summary>Whether a line says that someone went down or died.</summary>
 		private static bool IsFallOf(LogEntry entry, Pawn pawn) => entry is BattleLogEntry_StateTransition
@@ -284,6 +351,8 @@ namespace SanctumBridge
 			Scribe_Values.Look(ref lastBattles, "lastBattles", -1);
 			if (Scribe.mode != LoadSaveMode.Saving && Scribe.mode != LoadSaveMode.LoadingVars)
 				return;
+			Scribe_Collections.Look(ref told, "told", LookMode.Value);
+			told ??= new HashSet<int>();
 			List<Saved> pawns = logs.Select(l => new Saved { Pawn = l.Key, Log = l.Value }).ToList();
 			Scribe_Collections.Look(ref pawns, "pawns", LookMode.Deep);
 			if (Scribe.mode != LoadSaveMode.LoadingVars)

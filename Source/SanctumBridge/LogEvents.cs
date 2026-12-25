@@ -21,9 +21,9 @@ namespace SanctumBridge
 		public List<string> Keys = new List<string>();
 		/// <summary>Small talk, training animals, a hunt. There is a lot of it, and little to say about it.</summary>
 		public bool Everyday;
-		/// <summary>Romance, and everything from mods. Nobody under 18 was part of it.</summary>
+		/// <summary>Romance and sex. Nobody under 18 was part of it.</summary>
 		public bool Adults;
-		/// <summary>From a mod, so nobody knows how explicit it is. Those are for adults, too.</summary>
+		/// <summary>About sex, which only mods add. Those are for adults, too.</summary>
 		public bool Explicit;
 		/// <summary>
 		/// Everyone who was part of something for adults, by <see cref="PawnCard.Source"/>. They can

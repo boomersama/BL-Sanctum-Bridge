@@ -230,13 +230,14 @@ namespace SanctumBridge.Tests
 
 		/// <summary>Sanctum looks at the ages for every reply, so this is how it has to be written.</summary>
 		[Fact]
-		public void WhatModsSayIsForAChatOfTwoAdults()
+		public void WhatIsAboutSexIsForAChatOfTwoAdults()
 		{
 			LogEvent said = Event("a", 10, adults: true, text: "Kit\\ said }} {{yes::no");
 			said.Explicit = true;
 			JsonObject book = Book(Log(30, said, Event("b", 20, adults: true)));
 			string content = (string)Entry(book, "a")["content"];
-			Assert.StartsWith("{{if::{{char2}} || !{{calc::min({{char::age}},{{user::age}})}}>=18 ||", content);
+			Assert.StartsWith("{{if::!{{user}} || {{char2}} || {{participants}}!=", content);
+			Assert.Contains(" || !{{calc::min({{char::age}},{{user::age}})}}>=18 ||", content);
 			Assert.EndsWith("::::day 0: Kit/ said yes::no}}", content);
 			Assert.Equal((false, true), ((bool)Entry(book, "a")["constant"], (bool)Entry(book, "b")["constant"]));
 			Assert.False(LogBook.Update(book, Log(30, said, Event("b", 20, adults: true)), Nobody).Any);
@@ -303,6 +304,58 @@ namespace SanctumBridge.Tests
 			Assert.Equal("today a", Ids(book));
 			LogBook.Update(book, Log(40, events), Nobody);
 			Assert.Equal("today a b", Ids(book));
+		}
+
+		/// <summary>Also when the game had forgotten about it before it was deleted.</summary>
+		[Fact]
+		public void WhatIsDeletedLaterOnStaysAwayToo()
+		{
+			LogEvent[] all = { Event("a", 10), Event("b", 20), Event("c", 30) };
+			JsonObject book = Book(Log(100, all));
+			Entry(book, "c")["comment"] = "edited";
+			LogBook.Update(book, Log(25, all[0], all[1]), Nobody);
+			book["entries"].AsArray().Remove(Entry(book, "c"));
+			LogBook.Update(book, Log(25, all[0], all[1]), Nobody);
+			LogBook.Update(book, Log(100, all), Nobody);
+			Assert.Null(Entry(book, "c"));
+			Assert.False(LogBook.Update(book, Log(100, all), Nobody).Any);
+		}
+
+		[Fact]
+		public void SmallTalkIsThereNextToALotOfOtherEvents()
+		{
+			JsonObject book = null;
+			List<LogEvent> events = new List<LogEvent>();
+			LogEvents Now()
+			{
+				LogEvents log = Log(2000, events.ToArray());
+				log.LostOther = 900;
+				return log;
+			}
+			for (int half = 0; half < 2; half++)
+			{
+				events = Enumerable.Range(half * 750, 750).Select(i => Event("a" + i, i)).ToList();
+				book ??= LogBook.New(Now());
+				LogBook.Update(book, Now(), Nobody);
+			}
+			for (int round = 0; round < 2; round++)
+			{
+				events.AddRange(Enumerable.Range(0, 12).Select(i => Event("t" + round + "x" + i, 1600 + 100 * round + i, true)));
+				Assert.Equal(10, LogBook.Update(book, Now(), Nobody).Added);
+				Assert.Equal(1501, Entries(book).Count());
+				Assert.Equal(10, Entries(book).Count(e => (bool?)e["extensions"]["sanctum_bridge"]["everyday"] == true && (bool)e["enabled"]));
+				Assert.False(LogBook.Update(book, Now(), Nobody).Any);
+			}
+		}
+
+		/// <summary>Sanctum takes the one with the highest order out of a group, if it is asked to.</summary>
+		[Fact]
+		public void TheNewerDayCounts()
+		{
+			JsonNode early = Entry(Book(Log(100, Event("a", 1))), "today"), late = Entry(Book(Log(200000, Event("a", 1))), "today");
+			Assert.True((bool)early["extensions"]["group_override"] && (bool)late["extensions"]["group_override"]);
+			Assert.True((int)early["insertion_order"] < (int)late["insertion_order"]);
+			Assert.Equal((string)early["extensions"]["group"], (string)late["extensions"]["group"]);
 		}
 
 		[Fact]
@@ -424,6 +477,7 @@ namespace SanctumBridge.Tests
 			await Send(Vera("35", 2), Existing.Update);
 			Copy("card-0", "vera-persona");
 			Copy("card-0", "vera-copy", persona: false);
+			sanctum.Cards["vera-copy"]["data"]["name"] = "Vera (copy)";
 			sanctum.Cards["vera-persona"]["data"]["nickname"] = "Vee";
 			sanctum.Cards["vera-persona"]["data"]["description"] = "Written in Sanctum";
 			sanctum.Pictures["vera-persona"] = FakeSanctum.Png(9);
@@ -444,6 +498,7 @@ namespace SanctumBridge.Tests
 
 			// "Duplicate" on the persona: that one is the reader's.
 			Copy("vera-persona", "vera-variant");
+			sanctum.Cards["vera-variant"]["data"]["name"] = "Vera (copy)";
 			await Send(Vera("36", 4), Existing.Update);
 			Assert.Equal(FakeSanctum.Png(4), sanctum.Assets["vera-persona/assets/x_alt/images/sanctum-bridge.png"]);
 			Assert.DoesNotContain("vera-variant/assets/x_alt/images/sanctum-bridge.png", sanctum.Assets.Keys);
@@ -647,19 +702,186 @@ namespace SanctumBridge.Tests
 			Assert.False(HasIt("book-0"));
 		}
 
+		/// <summary>Kit's part in what a minor must not be part of can be in places that Kit's own log says nothing about.</summary>
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public async Task NothingForAdultsStaysWithOthersWhereverItStopped(bool known)
+		{
+			CardParts kit = new CardParts(), young = new CardParts { Minor = true };
+			foreach (CardParts parts in new[] { kit, young })
+				parts.AddLabel("name", "Kit");
+			young.Minors.Add("rw-kit");
+			Task<Sent> SendKit(CardParts parts, LogEvents log, Existing existing = Existing.Update) =>
+				Bridge.Send(sanctum.Port, parts, log, "rw-kit", "New Hope", existing);
+
+			int steps = 0;
+			for (bool failed = true; failed; steps++)
+			{
+				sanctum.Cards.Clear();
+				sanctum.Storage.Clear();
+				sanctum.Books.Clear();
+				await Send(Vera(), log: Log(100, Event("a", 10), Event("b", 20, true)));
+				await SendKit(kit, known ? Log(100, Event("b", 20, true)) : Log(100, Event("c", 30)), Existing.New);
+				// An exported card that came back, and isn't linked to anyone.
+				Copy("card-0", "back", persona: false);
+				Export("back");
+				Assert.Contains("(b)", sanctum.Cards["back"].ToJsonString());
+				sanctum.FailAt = steps;
+				failed = await Record.ExceptionAsync(() => SendKit(young, null)) != null;
+				sanctum.FailAt = -1;
+				if (failed)
+					await SendKit(young, null);
+				Assert.DoesNotContain("(b)", sanctum.Books.Values.Concat(sanctum.Cards.Values).Select(j => j.ToJsonString()).Aggregate(string.Concat));
+				Assert.Contains("(a)", sanctum.Cards["back"].ToJsonString());
+				Assert.Equal(1, (int)Link["log"]["count"]);
+			}
+			Assert.InRange(steps, 10, 40);
+		}
+
+		/// <summary>The log goes before the cards, so it can't have what only the next age allows.</summary>
+		[Fact]
+		public async Task TurningEighteenWaitsForTheCard()
+		{
+			CardParts young = Vera("17");
+			young.Minor = true;
+			await Send(young, log: Log(100, Event("a", 10)));
+			await Send(Vera("18"), Existing.Update, Log(200, Event("a", 10), Event("b", 120, true)));
+			Assert.Equal("18", Age("card-0"));
+			Assert.DoesNotContain("(b)", sanctum.Books["book-0"].ToJsonString());
+			Assert.Equal(1, (await Send(Vera("18"), Existing.Update, Log(200, Event("a", 10), Event("b", 120, true)))).Events);
+		}
+
+		/// <summary>What Sanctum does with the lorebooks of a card that is exported.</summary>
+		private void Export(string id)
+		{
+			JsonObject data = sanctum.Cards[id]["data"].AsObject();
+			JsonObject all = data["character_book"] as JsonObject ?? new JsonObject { ["entries"] = new JsonArray() };
+			foreach (string book in Books(id).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+				foreach (JsonNode entry in sanctum.Books[book]["entries"].AsArray())
+					all["entries"].AsArray().Add(entry.DeepClone());
+			data["character_book"] = all;
+			data["extensions"]["sanctum"].AsObject().Remove("lorebooks");
+		}
+
+		private string Embedded(string id) => string.Join(' ', (sanctum.Cards[id]["data"]["character_book"]?["entries"] as JsonArray
+			?? new JsonArray()).Select(e => (string)e["comment"]));
+
 		/// <summary>Exporting a card puts the log in it, and that is what comes back.</summary>
 		[Fact]
-		public async Task AnImportedCardHasTheLogInIt()
+		public async Task AnImportedCardUsesTheLogInTheLibraryAgain()
+		{
+			await Send(Vera(), log: Log(100, Event("a", 10), Event("b", 20)));
+			Copy("card-0", "back", persona: false);
+			Export("back");
+			Delete("card-0");
+			JsonArray entries = sanctum.Cards["back"]["data"]["character_book"]["entries"].AsArray();
+			entries.Add(new JsonObject { ["comment"] = "mine", ["content"] = "Written in Sanctum" });
+			JsonNode a = entries.Single(e => ((string)e["comment"]).EndsWith("(a)") || ((string)e["content"]).Contains("(a)"));
+			a["comment"] = "edited";
+			await Send(Vera("35"), Existing.Update, Log(100, Event("a", 10), Event("b", 20), Event("c", 30)));
+			Assert.Equal(("back", "35", "book-0"), ((string)Link["card"], Age("back"), Books("back")));
+			Assert.Equal("edited mine", Embedded("back"));
+			Assert.True((bool)sanctum.Cards["back"]["data"]["character_book"]["entries"][0]["extensions"]["group_override"]);
+			// Taken off by hand after that, it stays off.
+			sanctum.Cards["back"]["data"]["extensions"]["sanctum"]["lorebooks"] = new JsonArray();
+			await Send(Vera("36"), Existing.Update, Log(100, Event("a", 10), Event("b", 20), Event("c", 30)));
+			Assert.Equal(("36", ""), (Age("back"), Books("back")));
+		}
+
+		/// <summary>A persona of it went on without it in the meantime.</summary>
+		[Fact]
+		public async Task AnImportedCardIsUpdatedNextToItsPersona()
+		{
+			await Send(Vera(), log: Log(100, Event("a", 10)));
+			Copy("card-0", "persona");
+			Copy("card-0", "variant", persona: false);
+			sanctum.Cards["variant"]["data"]["name"] = "Vera (copy)";
+			await Send(Vera("35"), Existing.Update);
+			Copy("card-0", "back", persona: false);
+			Delete("card-0");
+			Assert.Equal(2, (await Send(Vera("36"), Existing.Update)).Cards);
+			Assert.Equal(("36", "36", "34"), (Age("persona"), Age("back"), Age("variant")));
+			Assert.Equal(2, (await Send(Vera("37"), Existing.Update)).Cards);
+			Assert.Equal(("37", "37", "34"), (Age("persona"), Age("back"), Age("variant")));
+			Copy("back", "second");
+			Assert.Equal(3, (await Send(Vera("38"), Existing.Update)).Cards);
+		}
+
+		[Fact]
+		public async Task AnImportedCardKeepsTheLogInItWhenTheOtherIsGone()
 		{
 			await Send(Vera(), log: Log(100, Event("a", 10), Event("b", 20, true)));
-			JsonNode data = sanctum.Cards["card-0"]["data"];
-			data["character_book"] = sanctum.Books["book-0"].DeepClone();
-			await Send(Vera(), Existing.Update);
-			Assert.Contains("(b)", data.ToJsonString());
+			Export("card-0");
+			sanctum.Books.Clear();
+			await Send(Vera(), Existing.Update, Log(100, Event("a", 10), Event("b", 20, true)));
+			Assert.Contains("(b)", sanctum.Cards["card-0"].ToJsonString());
+			Assert.Equal("", Books("card-0"));
 			sanctum.Cards["card-0"]["data"]["extensions"]["sanctum"]["fields"]["age"] = "16";
 			await Send(Vera(), Existing.Update);
 			Assert.DoesNotContain("(b)", sanctum.Cards["card-0"].ToJsonString());
 			Assert.Contains("(a)", sanctum.Cards["card-0"].ToJsonString());
+		}
+
+		[Fact]
+		public async Task ACardFromAWhileAgoGetsTheNewPortrait()
+		{
+			await Send(Vera());
+			Copy("card-0", "back", persona: false);
+			await Send(Vera(picture: 2), Existing.Update);
+			await Send(Vera(picture: 3), Existing.Update);
+			Delete("card-0");
+			Assert.False((await Send(Vera(picture: 4), Existing.Update)).Beside);
+			Assert.Equal(FakeSanctum.Png(4), sanctum.Pictures["back"]);
+			// An older one that someone puts there after that is their choice.
+			sanctum.Pictures["back"] = FakeSanctum.Png(2);
+			Assert.True((await Send(Vera(picture: 5), Existing.Update)).Beside);
+			Assert.Equal(FakeSanctum.Png(2), sanctum.Pictures["back"]);
+		}
+
+		/// <summary>Until the first update, only the name says which of them was made with "Duplicate".</summary>
+		[Fact]
+		public async Task ADuplicateWithANameOfItsOwnIsTheReaders()
+		{
+			void Name(string id, string name) => sanctum.Cards[id]["data"]["name"] = name;
+			await Send(Vera());
+			Copy("card-0", "persona");
+			Copy("persona", "evil");
+			Name("evil", "Evil Vera");
+			Assert.Equal(2, (await Send(Vera("35"), Existing.Update)).Cards);
+			Assert.Equal(2, (await Send(Vera("36"), Existing.Update)).Cards);
+			Assert.Equal(("36", "34"), (Age("persona"), Age("evil")));
+
+			// A persona made from a duplicate.
+			Delete("persona");
+			Delete("evil");
+			await Send(Vera("36"), Existing.Update);
+			Copy("card-0", "variant", persona: false);
+			Name("variant", "Evil Vera");
+			Copy("variant", "evil");
+			Assert.Equal(1, (await Send(Vera("37"), Existing.Update)).Cards);
+			Assert.Equal(("36", "36"), (Age("variant"), Age("evil")));
+			// One that only got another name is still the pawn's, and stays that.
+			Copy("card-0", "me");
+			Name("me", "Me");
+			Delete("evil");
+			Assert.Equal(2, (await Send(Vera("38"), Existing.Update)).Cards);
+			Name("me", "Myself");
+			Assert.Equal(2, (await Send(Vera("39"), Existing.Update)).Cards);
+			Assert.Equal(("39", "Myself"), (Age("me"), (string)sanctum.Cards["me"]["data"]["name"]));
+		}
+
+		[Fact]
+		public async Task APersonaOfADuplicateThatTookOverIsUpdated()
+		{
+			await Send(Vera());
+			Copy("card-0", "variant", persona: false);
+			sanctum.Cards["variant"]["data"]["name"] = "Vera (copy)";
+			Delete("card-0");
+			await Send(Vera("35"), Existing.Update);
+			Copy("variant", "persona");
+			Assert.Equal(2, (await Send(Vera("36"), Existing.Update)).Cards);
+			Assert.Equal(("36", "36"), (Age("variant"), Age("persona")));
 		}
 
 		/// <summary>

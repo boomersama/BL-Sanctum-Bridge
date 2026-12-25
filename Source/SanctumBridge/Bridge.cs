@@ -169,49 +169,72 @@ namespace SanctumBridge
 		private Task Remember(Target card) => sanctum.Store(Marks + card.Id, card.History.ToJson());
 
 		/// <summary>
-		/// The cards that are still there, the linked one first. When that one was deleted, a copy
-		/// takes its place: a character that is a persona now. When there is no such copy either, it
-		/// may have been imported again, or the player went on with a duplicate.
+		/// The cards that are still there. When the linked one was deleted, a copy takes its place: a
+		/// character that is a persona now. When there is no such copy either, it may have been
+		/// imported again, or the player went on with a duplicate.
 		/// </summary>
 		private async Task<List<Target>> Find(bool one)
 		{
 			List<Target> found = new List<Target>();
-			string card = Id("card"), family = Id("id");
+			string card = Id("card"), family = Id("id"), kind = KindOf(link);
 			if (card == null)
 				return found;
+			string[] names = new[] { parts.Name, Text("name") }.Where(n => !string.IsNullOrEmpty(n)).Distinct().ToArray();
+			bool IsCopy(Target of) => CardParts.IsCopy(of.Card, family) || parts.IsOldCopy(of.Card, names);
 
-			async Task<Target> Get(string kind, string id) => await sanctum.Card(kind, id) is JsonObject there
-				? new Target { Kind = kind, Id = id, Card = there } : null;
-
-			string kind = KindOf(link);
 			if (await Get(kind, card) is { } linked)
 				found.Add(linked);
-			string[] names = new[] { parts.Name, Text("name") }.Where(n => !string.IsNullOrEmpty(n)).Distinct().ToArray();
+			foreach (string id in Copies)
+				if (!(one && found.Count > 0) && (await Get(OtherThan(kind), id) ?? await Get(kind, id)) is { } copy
+					&& IsCopy(copy))
+					found.Add(copy);
 			Target last = null;
 			foreach (string place in new[] { OtherThan(kind), kind })
 			{
-				if (Done(place))
+				if (found.Count > 0 && (one || place == found[0].Kind))
 					continue;
-				List<string> ids = Copies;
+				List<Target> others = new List<Target>();
 				foreach (string text in family == null ? names : new[] { family })
-					ids.AddRange(await sanctum.CardsWith(place, text));
-				foreach (string id in ids.Distinct())
-				{
-					if (Done(place) || !(await Get(place, id) is { } copy))
-						continue;
-					bool known = Copies.Contains(id);
-					if (CardParts.IsCopy(copy.Card, family) ? known || CardParts.IsOtherKind(copy.Card, place)
-						: (known || family == null) && parts.IsOldCopy(copy.Card, names))
-						found.Add(copy);
-					else if (CardParts.IsCopy(copy.Card, family))
-						last ??= copy;
-				}
+					foreach (string id in await sanctum.CardsWith(place, text))
+						if (found.Concat(others).All(c => c.Id != id) && await Get(place, id) is { } copy && IsCopy(copy))
+							others.Add(copy);
+				List<Target> made = family == null ? others
+					: await Made(others, place, names.Concat(found.Select(c => CardParts.NameOf(c.Card))).ToList(),
+						found.Any(c => c.Kind == place));
+				found.AddRange(place == kind ? made.Take(1) : made);
+				last ??= others.FirstOrDefault();
 			}
 			if (found.Count == 0 && last != null)
 				found.Add(last);
+			// Personas are made from the character, so that is where new ones are looked for.
+			return found.OrderBy(c => c.Kind != SanctumClient.Characters).ToList();
+		}
 
-			bool Done(string place) => found.Count > 0 && (one || place == found[0].Kind);
-			return found;
+		private async Task<Target> Get(string kind, string id) => await sanctum.Card(kind, id) is JsonObject card
+			? new Target { Kind = kind, Id = id, Card = card } : null;
+
+		/// <summary>
+		/// Which cards that share the pawn's id were made from the pawn's own card: a character that
+		/// became a persona, or the other way around. Or it is that card, back from an export after it
+		/// was deleted. Not what was made with "Duplicate", or from a duplicate: that is the reader's,
+		/// and only its name tells.
+		/// </summary>
+		/// <param name="names">What the pawn and its cards are called.</param>
+		/// <param name="any">Whether there is one already.</param>
+		private async Task<List<Target>> Made(List<Target> others, string kind, List<string> names, bool any)
+		{
+			bool isBack = kind == KindOf(link);
+			List<Target> named = others.Where(c => (isBack || CardParts.IsOtherKind(c.Card, kind))
+				&& names.Contains(CardParts.NameOf(c.Card))).ToList();
+			others = others.Where(c => CardParts.IsOtherKind(c.Card, kind)).ToList();
+			if (any || named.Count > 0 || others.Count != 1 || CardParts.IsDuplicate(others[0].Card))
+				return named;
+			// It got another name before its first update. Unless it is a persona of a duplicate, with that name.
+			string name = CardParts.NameOf(others[0].Card);
+			foreach (string id in await sanctum.CardsWith(OtherThan(kind), Id("id")))
+				if (id != Id("card") && await Get(OtherThan(kind), id) is { } card && CardParts.NameOf(card.Card) == name)
+					return named;
+			return others;
 		}
 
 		/// <summary>Gets the cards ready for the same update.</summary>
@@ -226,9 +249,13 @@ namespace SanctumBridge
 					// It was copied with everything on it, so what was sent to the other counts for it too.
 					history = await sanctum.Stored(Marks + before);
 					card.History = CardHistory.From(history);
+					// That can be a while ago. With the image, it was given another picture since.
+					if (!CardParts.HasImage(card.Card))
+						card.History.TakeOlder();
 					await Remember(card);
 				}
-				card.History = CardHistory.From(history);
+				else
+					card.History = CardHistory.From(history);
 			}
 			link["card"] = cards[0].Id;
 			link["kind"] = cards[0].Kind;
@@ -251,7 +278,7 @@ namespace SanctumBridge
 			};
 			card.Id = await sanctum.Create(card.Card);
 			// The stand-in picture counts as sent, so a portrait may take its place at any time.
-			card.History.Picture = CardParts.PictureMark(await sanctum.Picture(card.Kind, card.Id));
+			card.History.Has(CardParts.PictureMark(await sanctum.Picture(card.Kind, card.Id)));
 			await Remember(card);
 			// The log is the pawn's, so it goes on in the same lorebook.
 			string book = Id("book") is { } old && await sanctum.Book(old) != null ? old : null;
@@ -286,7 +313,7 @@ namespace SanctumBridge
 		{
 			string id = Id("book");
 			JsonObject book = id == null ? null : await sanctum.Book(id);
-			List<string> people = LogBook.PeopleIn(book)
+			List<string> people = cards.Select(c => CardParts.BookIn(c.Card)).Append(book).SelectMany(LogBook.PeopleIn)
 				.Concat(log?.All.SelectMany(e => e.People) ?? Enumerable.Empty<string>()).Distinct().ToList();
 			await FindMinors(cards, people);
 			LogBook.Changes changes = new LogBook.Changes();
@@ -310,8 +337,7 @@ namespace SanctumBridge
 			// A book without one was deleted in Sanctum, and that is what the page says.
 			link["log"] = book == null ? null : LogBook.Summary(book);
 			if (minors.Contains(source))
-				foreach (string other in people.Where(p => p != source))
-					await CleanLogOf(other);
+				await CleanOthers(cards);
 		}
 
 		/// <summary>
@@ -322,7 +348,9 @@ namespace SanctumBridge
 		private async Task FindMinors(List<Target> cards, List<string> people)
 		{
 			minors = new HashSet<string>(parts.Minors);
-			if (cards.Any(card => parts.SaysMinor(card.Card, card.History)))
+			// The log is sent before the cards, and that can be where it stops. So for someone who just
+			// turned 18, what is for adults comes with the update after this one.
+			if (cards.Any(card => CardParts.SaysMinor(card.Card) || parts.SaysMinor(card.Card, card.History)))
 				minors.Add(source);
 			foreach (string person in people.Append(source).Distinct().Where(p => people.Count > 0 && !minors.Contains(p)))
 			{
@@ -343,13 +371,32 @@ namespace SanctumBridge
 			}
 		}
 
-		/// <summary>Takes what the pawn, who is under 18, was part of out of the lorebook of someone else.</summary>
+		/// <summary>
+		/// Takes what the pawn, who is under 18, was part of out of everyone's log. Who that was isn't
+		/// always known: the game forgets, and an earlier update may have stopped before this.
+		/// </summary>
+		private async Task CleanOthers(List<Target> cards)
+		{
+			foreach (string person in links.Select(l => l.Key).Where(p => p != source).ToList())
+				await CleanLogOf(person);
+			// A card that was exported and is back has the log in it.
+			foreach (string kind in new[] { SanctumClient.Characters, SanctumClient.Personas })
+				foreach (string id in await sanctum.CardsWith(kind, source))
+					if (cards.All(c => c.Id != id) && await sanctum.Card(kind, id) is JsonObject card
+						&& CardParts.BookIn(card) is { } own && LogBook.Update(own, null, minors).Any)
+						await sanctum.Save(kind, id, card);
+		}
+
 		private async Task CleanLogOf(string person)
 		{
 			if (!(links[person] is JsonObject theirs) || !(Id(theirs, "book") is { } id)
-				|| !(await sanctum.Book(id) is JsonObject book) || !LogBook.Update(book, null, minors).Any)
+				|| !(await sanctum.Book(id) is JsonObject book))
 				return;
-			await sanctum.SaveBook(id, book);
+			if (LogBook.Update(book, null, minors).Any)
+				await sanctum.SaveBook(id, book);
+			// The page shows the last events, and that may not have been stored the last time.
+			else if (JsonNode.DeepEquals(theirs["log"], LogBook.Summary(book)))
+				return;
 			links = await sanctum.Stored(Links) as JsonObject ?? new JsonObject();
 			if (!(links[person] is JsonObject now))
 				return;
@@ -364,11 +411,11 @@ namespace SanctumBridge
 		private async Task Update(Target card, Sent sent)
 		{
 			CardHistory history = card.History;
+			// This says nothing about a log when its lorebook is gone, and then the card keeps its own.
+			bool taken = link["log"] != null && CardParts.TakeBack(card.Card, Id("book"));
 			CardParts.Changes changes = parts.Update(card.Card, history, card.Kind, Text("id"), Id("book"));
-			// Sanctum puts the log in the card itself when a card is exported, and it stays there when
-			// the card is imported again.
-			bool cleaned = (card.Card["data"] as JsonObject)?["character_book"] is JsonObject own
-				&& LogBook.Update(own, null, minors).Any;
+			// What was edited in there, or all of it when the lorebook is gone.
+			bool cleaned = CardParts.BookIn(card.Card) is { } own && LogBook.Update(own, null, minors).Any;
 			string now = null;
 			bool beside = false;
 			if (portrait != null && !(portrait == history.Picture && portrait == history.Beside))
@@ -377,7 +424,11 @@ namespace SanctumBridge
 				// The same rule as for the other parts: a picture chosen in Sanctum stays. The portrait
 				// goes beside it, in a set of images.
 				if (now != portrait && !history.Picture.Split(' ').Contains(now))
+				{
 					now = null;
+					// An older portrait that is there later on was chosen, too.
+					history.Picture = history.Picture.Split(' ')[0];
+				}
 				if ((now == null || CardParts.HasImage(card.Card)) && portrait != history.Beside)
 				{
 					beside = CardParts.AddImage(card.Card);
@@ -389,7 +440,7 @@ namespace SanctumBridge
 			}
 			if (changes.Any)
 				await Remember(card);
-			if (changes.Any || beside || cleaned)
+			if (changes.Any || beside || cleaned || taken)
 				await sanctum.Save(card.Kind, card.Id, card.Card);
 			if (beside)
 			{
@@ -402,7 +453,7 @@ namespace SanctumBridge
 				history.Picture = portrait + " " + now;
 				await Remember(card);
 				await sanctum.SetPicture(card.Kind, card.Id, parts.Picture);
-				history.Picture = portrait;
+				history.Has(portrait);
 				await Remember(card);
 			}
 			sent.Kept.AddRange(changes.Kept.Where(part => !sent.Kept.Contains(part)));

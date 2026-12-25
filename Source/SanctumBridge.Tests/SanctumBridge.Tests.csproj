@@ -8,7 +8,7 @@
 		<IsPackable>false</IsPackable>
 	</PropertyGroup>
 	<ItemGroup>
-		<Compile Include="..\SanctumBridge\Bridge.cs;..\SanctumBridge\CardHistory.cs;..\SanctumBridge\CardParts.cs;..\SanctumBridge\CardStory.cs;..\SanctumBridge\CardText.cs;..\SanctumBridge\LogBook.cs;..\SanctumBridge\LogEvents.cs;..\SanctumBridge\SanctumClient.cs" LinkBase="Mod" />
+		<Compile Include="..\SanctumBridge\Bridge.cs;..\SanctumBridge\CardHistory.cs;..\SanctumBridge\CardParts.cs;..\SanctumBridge\CardStory.cs;..\SanctumBridge\CardText.cs;..\SanctumBridge\LogBook.cs;..\SanctumBridge\LogEvents.cs;..\SanctumBridge\SanctumClient.cs;..\SanctumBridge\Subjects.cs" LinkBase="Mod" />
 		<EmbeddedResource Include="Cards\0.3.0.json" LogicalName="0.3.0.json" />
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.*" />
 		<PackageReference Include="xunit" Version="2.9.*" />
