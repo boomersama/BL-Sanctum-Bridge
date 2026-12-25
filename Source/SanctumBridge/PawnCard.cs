@@ -74,7 +74,8 @@ namespace SanctumBridge
 			// Without it, the lorebook in Sanctum stays as it is, so nothing is lost.
 			Part("log", () => Log = PawnLogs.For(pawn));
 			Parts.AddText("creator_notes", Notes());
-			Parts.AddTags("RimWorld");
+			Parts.AddTag("game", "RimWorld");
+			Part("tags", Tags);
 			Parts.AddStory(CardStory.Template);
 		}
 
@@ -83,6 +84,8 @@ namespace SanctumBridge
 		{
 			if (labels.TryGetValue(part, out string label))
 				return label;
+			if (part.StartsWith("tag."))
+				part = "tags";
 			string key = part.StartsWith("field.") ? "BLSanctumBridge.Field." + part.Substring(6)
 				: "BLSanctumBridge.Part." + part;
 			return HasText(key) ? key.Translate().ToString() : part.Split('.').Last().Replace('_', ' ');
@@ -337,12 +340,23 @@ namespace SanctumBridge
 					.OrderBy(a => a.def.level).ThenBy(a => a.def.EntropyGain).Select(a => a.def.LabelCap.ToString())));
 		}
 
+		private bool IsBaseliner => !ModsConfig.BiotechActive || pawn.genes == null
+			|| !pawn.genes.UniqueXenotype && pawn.genes.Xenotype == XenotypeDefOf.Baseliner;
+
+		/// <summary>For finding people in Sanctum. "Baseliner" says little there, so that is "Human".</summary>
+		private void Tags()
+		{
+			Parts.AddTag("xenotype", Label(IsBaseliner ? pawn.def.LabelCap.ToString() : pawn.genes.XenotypeLabelCap));
+			if (pawn.gender != Gender.None)
+				Parts.AddTag("gender", Label(pawn.gender.GetLabel().CapitalizeFirst()));
+		}
+
 		private void Genes()
 		{
 			if (!ModsConfig.BiotechActive || pawn.genes == null)
 				return;
 			// A baseliner is just a person, with nothing to say about it.
-			if (pawn.genes.UniqueXenotype || pawn.genes.Xenotype != XenotypeDefOf.Baseliner)
+			if (!IsBaseliner)
 				Text("xenotype", Entry(pawn.genes.XenotypeLabelCap, pawn.genes.UniqueXenotype ? "" :
 					pawn.genes.Xenotype.descriptionShort ?? pawn.genes.Xenotype.description));
 			Text("genes", Names(pawn.genes.GenesListForReading.Where(g => g.Active && !IsLook(g.def))

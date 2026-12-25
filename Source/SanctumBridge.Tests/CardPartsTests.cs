@@ -21,7 +21,7 @@ namespace SanctumBridge.Tests
 			parts.AddCustom("genes", "Genes", "Red hair, {{user}}");
 			parts.AddCustom("records_misc", "Records: Misc", "Cells {mined}: 46\r\nKills: 5");
 			parts.AddText("creator_notes", "From {{char::age}}");
-			parts.AddTags("RimWorld");
+			parts.AddTag("game", "RimWorld");
 			parts.AddStory("{{ original }} {# {{char::age}} #}\r\n{{ '\\n' }}");
 			return parts;
 		}
@@ -676,6 +676,95 @@ namespace SanctumBridge.Tests
 			Assert.Throws<InvalidDataException>(() => CardParts.PictureMark(new byte[] { 1, 2, 3 }));
 			byte[] tooLong = { 0xff, 0xff, 0xff, 0xff, 1, 1, 1, 1, 0, 0, 0, 0 };
 			Assert.Throws<InvalidDataException>(() => CardParts.PictureMark(Png(tooLong)));
+		}
+
+		// ---------- tags ----------
+
+		private static CardParts Tagged(string xenotype, string gender = "Female")
+		{
+			CardParts parts = Vera();
+			parts.AddTag("xenotype", xenotype);
+			parts.AddTag("gender", gender);
+			return parts;
+		}
+
+		private static string TagsOf(JsonObject card) =>
+			string.Join(", ", card["data"]["tags"].AsArray().Select(t => (string)t));
+
+		private static void SetTags(JsonObject card, params string[] tags) =>
+			card["data"]["tags"] = new JsonArray(tags.Select(t => (JsonNode)t).ToArray());
+
+		[Fact]
+		public void HasTags()
+		{
+			Assert.Equal("RimWorld, Human, Female", TagsOf(Stored(Tagged("Human").ToCard())));
+			Assert.Equal("RimWorld, user x, Female", TagsOf(Stored(Tagged("{{user}}\n x").ToCard())));
+			Assert.Equal("RimWorld, Female", TagsOf(Stored(Tagged("rimworld").ToCard())));
+			Assert.Equal("RimWorld", TagsOf(Stored(Tagged("{}", " ").ToCard())));
+		}
+
+		/// <summary>A card from before 0.6, which only has "RimWorld", with the reader's own tags or without.</summary>
+		[Theory]
+		[InlineData("RimWorld", "RimWorld, Human, Female")]
+		[InlineData("Medic,RimWorld,Colony 3", "Medic, RimWorld, Colony 3, Human, Female")]
+		[InlineData("Medic,female", "Medic, female, Human")]
+		[InlineData("", "Human, Female")]
+		public void OlderCardsGetTheNewTags(string tags, string expected)
+		{
+			JsonObject card = Stored(Vera().ToCard());
+			SetTags(card, tags.Split(',', StringSplitOptions.RemoveEmptyEntries));
+			JsonObject stored = Vera().History().ToJson();
+			JsonObject marks = stored["parts"].AsObject();
+			JsonNode mark = marks["tag.game"].DeepClone();
+			marks.Remove("tag.game");
+			marks["tags"] = mark;
+			Assert.Equal("1:vUz5dnGcpGlTDYelalYb", (string)mark);
+			CardHistory history = CardHistory.From(stored);
+			CardParts.Changes changes = Tagged("Human").Update(card, history);
+			Assert.True(changes.Any);
+			Assert.Empty(changes.Kept);
+			Assert.Equal(expected, TagsOf(card));
+			Assert.False(Tagged("Human").Update(card, history = Sent(history)).Any);
+			Assert.Equal(expected, TagsOf(card));
+		}
+
+		[Fact]
+		public void ANewXenotypeReplacesOnlyItsTag()
+		{
+			JsonObject card = Stored(Tagged("Human").ToCard());
+			CardHistory history = Sent(Tagged("Human").History());
+			SetTags(card, "Medic", "Human", "RimWorld", "Female", "Favorite");
+			Assert.Empty(Tagged("Sanguophage").Update(card, history).Kept);
+			Assert.Equal("Medic, Sanguophage, RimWorld, Female, Favorite", TagsOf(card));
+			Assert.Empty(Tagged("Human", "Male").Update(card, history).Kept);
+			Assert.Equal("Medic, Human, RimWorld, Male, Favorite", TagsOf(card));
+			Assert.Empty(Tagged("Human", "").Update(card, history).Kept);
+			Assert.Equal("Medic, Human, RimWorld, Favorite", TagsOf(card));
+		}
+
+		[Fact]
+		public void TagsThatWereDeletedOrRewrittenStayThatWay()
+		{
+			JsonObject card = Stored(Tagged("Human").ToCard());
+			CardHistory history = Sent(Tagged("Human").History());
+			SetTags(card, "Vampire", "Female");
+			Assert.False(Tagged("Human").Update(card, history).Any);
+			Assert.Equal(new[] { "tag.xenotype" }, Tagged("Sanguophage").Update(card, history).Kept);
+			Assert.Equal("Vampire, Female", TagsOf(card));
+			card["data"].AsObject().Remove("tags");
+			Assert.Equal(new[] { "tag.gender" }, Tagged("Human", "Male").Update(card, history).Kept);
+			Assert.Null(card["data"]["tags"]);
+		}
+
+		[Fact]
+		public void ATagThatCouldNotBeReadStays()
+		{
+			JsonObject card = Stored(Tagged("Human").ToCard());
+			CardHistory history = Sent(Tagged("Human").History());
+			CardParts broken = Vera();
+			broken.Incomplete = true;
+			broken.Update(card, history);
+			Assert.Equal("RimWorld, Human, Female", TagsOf(card));
 		}
 	}
 }

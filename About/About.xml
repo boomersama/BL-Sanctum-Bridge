@@ -9,7 +9,7 @@ Open a pawn's Bio tab and click the card button at the top right. Sanctum gets t
 
 What the Log tab says about a pawn becomes a lorebook in Sanctum, with an entry for each interaction and battle, in the order they happened. The mod remembers this in your save for much longer than the game does. When two people from the same save talk, their logs become one story. That is for people of any age, also with what other mods add to the log. Only romance and sex go along just between people who are 18 or older. You can turn all of this off in the mod settings.
 
-Setup: Sanctum needs the Sanctum Bridge plugin. In Sanctum, open Plugins, paste https://github.com/boomersama/sanctum-rimworld-bridge, choose Install from git and turn it on. Options > Mod settings > [BL] Sanctum Bridge has a connection test.
+Setup: Sanctum needs the RimWorld Bridge plugin. In Sanctum, open Plugins, paste https://github.com/boomersama/sanctum-rimworld-bridge, choose Install from git and turn it on. Options > Mod settings > [BL] Sanctum Bridge has a connection test.
 
 The mod only talks to this computer (127.0.0.1): when you click the button, and when you press Test connection.</description>
 	<supportedVersions>

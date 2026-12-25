@@ -15,6 +15,7 @@ Open a pawn's **Bio** tab and click the card button at the top right, next to Ba
 | Skills, passions, work they can't do | `medicine_skill` and so on, `passions`, `incapable_of` |
 | Abilities, favorite color, unwavering loyalty | `abilities`, `favorite_color`, `unwaveringly_loyal` |
 | Xenotype (nothing for baseliners), genes (without those that only set a color or build, which the appearance has) | `xenotype`, `genes` |
+| `RimWorld`, the xenotype (`Human` for baseliners) and the gender | Tags |
 | The Records tab of the info card | `records_time`, `records_misc` |
 | With [RCP] Lovin': the lines of a pawn's Lovin' tab. Only for people who are 18 or older, both biologically and chronologically | `lovin_lovers` and so on |
 
@@ -66,6 +67,8 @@ Don't want any of this? Turn off **Send what happens to people too** in the mod'
 
 Send the same pawn again to update its card, portrait and log. Anything you changed or deleted in Sanctum stays that way, and the game tells you what it left alone. When a pawn no longer has something, such as a title, that field comes off the card. If you gave the field another title, or a macro on the card uses it, it stays and is empty.
 
+**Tags.** The tags you add stay. When a pawn's xenotype or gender changes, only that tag does. A tag from the game that you delete or rewrite doesn't come back.
+
 **Personas.** A persona that you make from a pawn's card with **Copy to persona** is updated along with it, and keeps being updated when you delete the character. It works the other way around too, with **Copy to character**. A card made with **Duplicate** is yours alone, and the game leaves it as it is. Only when nothing else is left of a pawn, the game asks if you want to go on with that one. Before the first update, only the name tells the two apart. So when you make both a persona and a duplicate right after sending someone, leave the persona its name until you have updated it once.
 
 **Exported cards.** Sanctum puts the log in the file when you export a card. If you delete the card and import that file later on, the next update links it to the log in Sanctum's library again. Entries that you edited in the card stay, and what you deleted or switched off in there is gone or off in the library too. The game knows such a card by its name and the log in it.
@@ -78,7 +81,7 @@ The Lovin' fields come off the card, edited or not, when someone is under 18 in 
 
 ## Setup
 
-1. In Sanctum, open **Plugins**, paste `https://github.com/boomersama/sanctum-rimworld-bridge`, choose **Install from git** and turn on **Sanctum Bridge**.
+1. In Sanctum, open **Plugins**, paste `https://github.com/boomersama/sanctum-rimworld-bridge`, choose **Install from git** and turn on **RimWorld Bridge**.
 2. Get the mod: choose **Code > Download ZIP** on this page and put the `sanctum-rimworld-bridge-main` folder from it in RimWorld's `Mods` folder, or clone this repository there. `About` has to be directly inside that folder. To update the mod, replace the folder, or use `git pull`. The plugin has its own **Update** button in Sanctum.
 3. In RimWorld, turn on **[BL] Sanctum Bridge** and [Harmony](https://steamcommunity.com/workshop/filedetails/?id=2009463077). If Sanctum doesn't use its usual port (3033), change it in **Options > Mod settings > [BL] Sanctum Bridge**. **Test connection** there tells you if everything is in place.
 

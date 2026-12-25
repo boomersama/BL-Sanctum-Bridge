@@ -19,15 +19,15 @@
 	<BLSanctumBridge.NewCard>Make a new card</BLSanctumBridge.NewCard>
 
 	<!-- What can go wrong. {0}: the port, or what Sanctum said -->
-	<BLSanctumBridge.Problem.NoPlugin>Sanctum doesn't have the Sanctum Bridge plugin yet. Install it in Sanctum, under Plugins.</BLSanctumBridge.Problem.NoPlugin>
-	<BLSanctumBridge.Problem.PluginOff>The Sanctum Bridge plugin is off. Turn it on in Sanctum, under Plugins.</BLSanctumBridge.Problem.PluginOff>
+	<BLSanctumBridge.Problem.NoPlugin>Sanctum doesn't have the RimWorld Bridge plugin yet. Install it in Sanctum, under Plugins.</BLSanctumBridge.Problem.NoPlugin>
+	<BLSanctumBridge.Problem.PluginOff>The RimWorld Bridge plugin is off. Turn it on in Sanctum, under Plugins.</BLSanctumBridge.Problem.PluginOff>
 	<BLSanctumBridge.Problem.Timeout>Sanctum took too long to answer.</BLSanctumBridge.Problem.Timeout>
 	<BLSanctumBridge.Problem.Unreachable>Nothing answers on port {0}. Is Sanctum running on this computer?</BLSanctumBridge.Problem.Unreachable>
 	<BLSanctumBridge.Problem.NotSanctum>What answers on port {0} is not Sanctum, or is an old version of it. Check the port in the mod settings.</BLSanctumBridge.Problem.NotSanctum>
 	<BLSanctumBridge.Problem.Refused>Sanctum said: {0}</BLSanctumBridge.Problem.Refused>
 
 	<!-- Mod settings -->
-	<BLSanctumBridge.Settings.Intro>Sends people to Sanctum as character cards, with the button at the top right of their Bio tab.\n\nSanctum needs the Sanctum Bridge plugin for this. In Sanctum on this computer, open Plugins, paste the plugin's address, choose Install from git and turn the plugin on.</BLSanctumBridge.Settings.Intro>
+	<BLSanctumBridge.Settings.Intro>Sends people to Sanctum as character cards, with the button at the top right of their Bio tab.\n\nSanctum needs the RimWorld Bridge plugin for this. In Sanctum on this computer, open Plugins, paste the plugin's address, choose Install from git and turn the plugin on.</BLSanctumBridge.Settings.Intro>
 	<BLSanctumBridge.Settings.Plugin>Plugin for Sanctum</BLSanctumBridge.Settings.Plugin>
 	<BLSanctumBridge.Settings.CopyAddress>Copy its address</BLSanctumBridge.Settings.CopyAddress>
 	<BLSanctumBridge.Settings.Copied>Copied {0}</BLSanctumBridge.Settings.Copied>
