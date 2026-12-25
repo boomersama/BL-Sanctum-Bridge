@@ -11,10 +11,12 @@ namespace SanctumBridge
 	/// two pawns talk, what happened to either is told as one story. The book is in Sanctum's
 	/// library, and a pawn's card and personas link to it. Knows nothing of the game.
 	///
-	/// - The last few events are always in the chat. The others come up when the chat has the name
-	///   of someone who was part of them, the newest first, for as long as the book has room.
+	/// - The last few events are always in the chat. The others come up when the last messages have
+	///   the name of someone who was part of them, the newest first, for as long as the book has room.
 	/// - An event that is in the books of both pawns goes in once: they share an inclusion group.
 	/// - What was edited or deleted in Sanctum stays that way.
+	/// - Nothing for adults is in the book when someone who was part of it is under 18, and what
+	///   comes from a mod is only told in a chat between two adults.
 	/// </summary>
 	internal static class LogBook
 	{
@@ -24,11 +26,29 @@ namespace SanctumBridge
 		/// <summary>The entry that says what day it is. It comes before all others, and always fits.</summary>
 		private const string Today = "today";
 
-		private const int AlwaysThere = 12, MaxEntries = 1500, Shown = 5, TicksPerDay = 60000;
+		private const int MaxEntries = 1500, MaxDeleted = 1000, Shown = 5, TicksPerDay = 60000;
+		/// <summary>
+		/// How many of the last events are always in the chat, and how long they may be together. They
+		/// don't count for the budget: it would go to newer small talk first.
+		/// </summary>
+		private const int AlwaysThere = 12, AlwaysLength = 2500;
+		/// <summary>
+		/// How much small talk can come up. The rest is switched off: there is so much of it that
+		/// nothing else would fit.
+		/// </summary>
+		private const int SmallTalk = 10;
 		/// <summary>The share of the context the book may use, in percent.</summary>
 		private const int Budget = 10;
 		/// <summary>How many messages are searched for names.</summary>
 		private const int Messages = 4;
+
+		/// <summary>
+		/// Around what a mod had to say. Sanctum looks at the ages on the cards for every reply. It
+		/// stays out of group chats, and when one of the two has no age, or one that isn't a number.
+		/// </summary>
+		private const string BetweenAdults = "{{if::{{char2}} || !{{calc::min({{char::age}},{{user::age}})}}>=18"
+			+ " || {{char::chronological_age}} && {{char::chronological_age}}<18"
+			+ " || {{user::chronological_age}} && {{user::chronological_age}}<18::::", EndOfIt = "}}";
 
 		public static JsonObject New(LogEvents log) => new JsonObject
 		{
@@ -47,23 +67,39 @@ namespace SanctumBridge
 		}
 
 		/// <param name="log">Null when there is no news.</param>
-		/// <param name="minor">Takes everything for adults out, even what was edited in Sanctum.</param>
-		public static Changes Update(JsonObject book, LogEvents log, bool minor)
+		/// <param name="minors">
+		/// Everyone under 18, by <see cref="PawnCard.Source"/>. What they have in the book that is for
+		/// adults goes, even when it was edited in Sanctum.
+		/// </param>
+		public static Changes Update(JsonObject book, LogEvents log, ISet<string> minors)
 		{
 			Changes changes = new Changes();
 			if (!(book["entries"] is JsonArray entries))
+			{
+				if (log == null)
+					return changes;
 				book["entries"] = entries = new JsonArray();
-			if (minor)
-				foreach (JsonObject entry in entries.OfType<JsonObject>().Where(e => IsSet(About(e), "adults")).ToList())
-					changes.Any |= entries.Remove(entry);
+			}
+			JsonObject ours = (book["extensions"] as JsonObject)?[Extension] as JsonObject;
+			List<string> sent = (CardParts.TextOf(ours?["sent"]) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+			HashSet<string> before = entries.OfType<JsonObject>().Select(EventOf).Where(id => id != null).ToHashSet();
+			foreach (JsonObject entry in entries.OfType<JsonObject>()
+				.Where(e => IsSet(About(e), "adults") && People(e).Any(minors.Contains)).ToList())
+			{
+				changes.Any |= entries.Remove(entry);
+				// Nobody deleted it, so it may come back when they are older.
+				if (sent.Remove(EventOf(entry)))
+					ours["sent"] = string.Join(' ', sent);
+			}
 			if (log == null)
 				return changes;
 
-			JsonObject ours = Inner(Inner(book, "extensions"), Extension);
-			HashSet<string> sent = new HashSet<string>((CardParts.TextOf(ours["sent"]) ?? "").Split(' '));
-			List<LogEvent> events = log.All.Where(e => !(minor && e.Adults)).ToList();
-			HashSet<string> always = events.Where(e => !e.Everyday).TakeLast(AlwaysThere).Select(e => e.Id).ToHashSet();
-			Dictionary<string, JsonObject> news = events.ToDictionary(e => e.Id, e => Entry(e, always.Contains(e.Id)));
+			ours = Inner(Inner(book, "extensions"), Extension);
+			List<LogEvent> events = log.All.Where(e => !(e.Adults && e.People.Any(minors.Contains))).ToList();
+			HashSet<string> always = Latest(events);
+			HashSet<string> off = events.Where(e => e.Everyday).SkipLast(SmallTalk).Select(e => e.Id).ToHashSet();
+			Dictionary<string, JsonObject> news = events.ToDictionary(e => e.Id,
+				e => Entry(e, always.Contains(e.Id), !off.Contains(e.Id)));
 			if (events.Count > 0)
 				news[Today] = TodayEntry(log.Today, log.Now);
 
@@ -71,28 +107,44 @@ namespace SanctumBridge
 			foreach (JsonObject entry in entries.OfType<JsonObject>().ToList())
 			{
 				JsonObject about = About(entry);
-				string id = CardParts.TextOf(about?["event"]);
+				string id = EventOf(entry);
 				// Someone's own entry, or their copy of one of these.
 				if (id == null || !there.Add(id))
 					continue;
 				if (CardParts.TextOf(about["mark"]) != Mark(entry))
+				{
+					// Theirs now. In a chat with the other one's book, this is the one that is told. It is
+					// only always in the chat for as long as it would have been.
+					if (!IsSet(Extensions(entry), "group_override"))
+					{
+						Extensions(entry)["group_override"] = true;
+						changes.Any = true;
+					}
+					if (IsSet(about, "always") && IsSet(entry, "constant") && id != Today && !always.Contains(id))
+					{
+						SetAlways(entry, false);
+						changes.Any = true;
+					}
 					continue;
+				}
 				if (news.TryGetValue(id, out JsonObject now))
 					changes.Any |= Renew(entry, now);
 				else if (id != Today && log.NeverHappened(Number(about["tick"]), IsSet(about, "everyday")))
 					changes.Any |= entries.Remove(entry);
-				else if (IsSet(entry, "constant"))
+				else if (IsSet(entry, "constant") || IsSet(about, "everyday") && IsSet(entry, "enabled"))
 				{
-					entry["constant"] = false;
+					SetAlways(entry, false);
+					entry["enabled"] = !IsSet(about, "everyday");
 					about["mark"] = Mark(entry);
 					changes.Any = true;
 				}
 			}
 
+			HashSet<string> known = sent.ToHashSet();
 			int next = entries.OfType<JsonObject>().Select(e => Number(e["id"])).DefaultIfEmpty(-1).Max() + 1;
 			foreach (KeyValuePair<string, JsonObject> entry in news.OrderBy(n => Number(n.Value["insertion_order"])))
 			{
-				if (there.Contains(entry.Key) || sent.Contains(entry.Key))
+				if (there.Contains(entry.Key) || known.Contains(entry.Key))
 					continue;
 				entry.Value["id"] = next;
 				entry.Value["extensions"]["display_index"] = next++;
@@ -102,11 +154,13 @@ namespace SanctumBridge
 					changes.Added++;
 			}
 			changes.Any |= MakeRoom(entries);
-			// What isn't in the log any more can't come back, so only this has to be remembered.
-			string known = string.Join(' ', news.Keys);
-			if (known != CardParts.TextOf(ours["sent"]))
+			// What was sent and wasn't in the book any more was deleted in Sanctum. That goes for good:
+			// the player can go back to an earlier save, and forward again.
+			string remember = string.Join(' ', sent.Where(id => !before.Contains(id) && !news.ContainsKey(id))
+				.TakeLast(MaxDeleted).Concat(news.Keys));
+			if (remember != CardParts.TextOf(ours["sent"]))
 			{
-				ours["sent"] = known;
+				ours["sent"] = remember;
 				changes.Any = true;
 			}
 			return changes;
@@ -124,38 +178,58 @@ namespace SanctumBridge
 			};
 		}
 
+		/// <summary>Who was part of what a book has for adults.</summary>
+		public static IEnumerable<string> PeopleIn(JsonObject book) =>
+			(book?["entries"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().SelectMany(People);
+
 		/// <summary>The entries that are something that happened.</summary>
 		private static List<JsonObject> Events(JsonArray entries) => entries.OfType<JsonObject>()
-			.Where(e => CardParts.TextOf(About(e)?["event"]) is string id && id != Today).ToList();
+			.Where(e => EventOf(e) is string id && id != Today).ToList();
+
+		/// <summary>The last events that are worth telling whatever the chat is about, as long as they aren't too long.</summary>
+		private static HashSet<string> Latest(List<LogEvent> events)
+		{
+			HashSet<string> latest = new HashSet<string>();
+			int length = 0;
+			foreach (LogEvent happened in Enumerable.Reverse(events).Where(e => !e.Everyday && !e.Explicit).Take(AlwaysThere))
+			{
+				length += happened.Text.Length;
+				if (latest.Count > 0 && length > AlwaysLength)
+					break;
+				latest.Add(happened.Id);
+			}
+			return latest;
+		}
 
 		// ---------- entries ----------
 
-		private static JsonObject Entry(LogEvent happened, bool always)
+		private static JsonObject Entry(LogEvent happened, bool always, bool enabled)
 		{
 			JsonObject about = new JsonObject { ["event"] = happened.Id, ["tick"] = happened.Tick };
 			if (happened.Everyday)
 				about["everyday"] = true;
 			if (happened.Adults)
+			{
 				about["adults"] = true;
-			string date = CardText.Label(happened.Date);
-			return Entry(about, date + ": " + CardText.Label(happened.Label), date + ": " + CardText.Label(happened.Text),
-				happened.Keys, always, happened.Tick);
+				about["people"] = string.Join(' ', happened.People);
+			}
+			string date = CardText.Label(happened.Date), text = date + ": " + CardText.Label(happened.Text);
+			// Only braces and what escapes them could end the condition too soon.
+			if (happened.Explicit)
+				text = BetweenAdults + text.Replace('\\', '/') + EndOfIt;
+			return Entry(about, date + ": " + CardText.Label(happened.Label), text, happened.Keys, always, happened.Tick,
+				enabled);
 		}
 
 		/// <summary>
 		/// Two pawns have one each, from when they were last sent. The order is the day, which is
 		/// always lower than a tick on it: so this comes first, and the newer one counts.
 		/// </summary>
-		private static JsonObject TodayEntry(string text, int now)
-		{
-			JsonObject entry = Entry(new JsonObject { ["event"] = Today }, CardText.Label(text), CardText.Label(text),
-				Array.Empty<string>(), true, now / TicksPerDay);
-			entry["extensions"]["ignore_budget"] = true;
-			return entry;
-		}
+		private static JsonObject TodayEntry(string text, int now) => Entry(new JsonObject { ["event"] = Today },
+			CardText.Label(text), CardText.Label(text), Array.Empty<string>(), true, now / TicksPerDay);
 
 		private static JsonObject Entry(JsonObject about, string title, string text, IEnumerable<string> keys, bool always,
-			int order)
+			int order, bool enabled = true)
 		{
 			JsonObject entry = new JsonObject
 			{
@@ -164,10 +238,10 @@ namespace SanctumBridge
 				["secondary_keys"] = new JsonArray(),
 				["comment"] = title,
 				["content"] = text,
-				["constant"] = always,
+				["constant"] = false,
 				["selective"] = true,
 				["insertion_order"] = order,
-				["enabled"] = true,
+				["enabled"] = enabled,
 				["position"] = "after_char",
 				["use_regex"] = false,
 				["extensions"] = new JsonObject
@@ -181,12 +255,25 @@ namespace SanctumBridge
 					["scan_depth"] = Messages,
 					["match_whole_words"] = true,
 					["group"] = "rimworld " + CardParts.TextOf(about["event"]),
-					["group_override"] = true,
 					[Extension] = about
 				}
 			};
+			SetAlways(entry, always);
 			about["mark"] = Mark(entry);
 			return entry;
+		}
+
+		/// <summary>
+		/// Whether an entry is always in the chat, and always fits. If only one of two books has it
+		/// that way, that one is told: the other could still find no room.
+		/// </summary>
+		private static void SetAlways(JsonObject entry, bool always)
+		{
+			entry["constant"] = always;
+			JsonObject extensions = Extensions(entry);
+			extensions["ignore_budget"] = always;
+			extensions["group_weight"] = always ? 100 : 0;
+			About(entry)["always"] = always;
 		}
 
 		/// <summary>One letter is in every other sentence, and /this/ is a search pattern in Sanctum.</summary>
@@ -198,6 +285,8 @@ namespace SanctumBridge
 			JsonObject about = About(entry), news = About(now);
 			if (CardParts.TextOf(about["mark"]) == CardParts.TextOf(news["mark"]))
 				return false;
+			if (IsSet(entry, "constant") != IsSet(now, "constant"))
+				SetAlways(entry, IsSet(now, "constant"));
 			foreach (string part in Marked)
 				entry[part] = now[part]?.DeepClone();
 			entry["extensions"][Extension] = news.DeepClone();
@@ -222,7 +311,7 @@ namespace SanctumBridge
 		/// <summary>The same for as long as nobody edits the entry. Sanctum adds settings of its own, which don't count.</summary>
 		private static string Mark(JsonObject entry)
 		{
-			JsonObject marked = new JsonObject { ["position"] = (entry["extensions"] as JsonObject)?["position"]?.DeepClone() };
+			JsonObject marked = new JsonObject { ["position"] = Extensions(entry)?["position"]?.DeepClone() };
 			foreach (string part in Marked)
 				marked[part] = entry[part]?.DeepClone();
 			return CardParts.Mark(marked).Substring(0, 12);
@@ -230,8 +319,14 @@ namespace SanctumBridge
 
 		// ---------- reading ----------
 
-		private static JsonObject About(JsonObject entry) =>
-			(entry["extensions"] as JsonObject)?[Extension] as JsonObject;
+		private static JsonObject Extensions(JsonObject entry) => entry["extensions"] as JsonObject;
+
+		private static JsonObject About(JsonObject entry) => Extensions(entry)?[Extension] as JsonObject;
+
+		private static string EventOf(JsonObject entry) => CardParts.TextOf(About(entry)?["event"]);
+
+		private static string[] People(JsonObject entry) => (CardParts.TextOf(About(entry)?["people"]) ?? "")
+			.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
 		private static bool IsSet(JsonObject of, string name) =>
 			of?[name] is JsonValue value && value.TryGetValue(out bool set) && set;

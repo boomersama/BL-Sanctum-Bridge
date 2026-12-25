@@ -2,8 +2,8 @@
 //   sent              { [pawn]: { card, kind, id, copies, book, log, name, colony, at } }
 //                       kind    "characters" (also when it's missing) or "personas"
 //                       copies  ids of cards made from it, of the other kind
-//                       book    id of the lorebook; without a log, it was deleted in Sanctum
-//                       log     { count, latest: [title] }
+//                       book    id of the lorebook
+//                       log     { count, latest: [title] }, or null: the book was deleted in Sanctum
 //   marks:<card>      hashes of what was sent, to tell your edits from the game's news
 // Names come from the game and its mods, so they only ever go in as text (h and fill do that).
 
@@ -153,7 +153,7 @@ function logOf(pawn, name, { book, log }) {
 			)
 		);
 	}
-	if (book)
+	if (book && log === null)
 		return h(
 			'div',
 			{ class: 'gone' },
@@ -241,7 +241,8 @@ async function refresh() {
 }
 
 async function look() {
-	if (document.visibilityState !== 'visible') return;
+	// The list can change places, and "Really?" has to stay with whoever it is about.
+	if (document.visibilityState !== 'visible' || document.querySelector('.unlink.danger')) return;
 	try {
 		await refresh();
 		document.querySelectorAll('time').forEach(tell);

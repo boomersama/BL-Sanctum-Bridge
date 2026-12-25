@@ -61,6 +61,8 @@ namespace SanctumBridge
 			Part("genes", Genes);
 			Part("records", Records);
 			Parts.Minor = !LovinTab.IsAdult(pawn);
+			Parts.Minors = PawnsFinder.All_AliveOrDead.Append(pawn)
+				.Where(p => p.RaceProps.Humanlike && !LovinTab.IsAdult(p)).Select(SourceOf).ToHashSet();
 			Part("lovin", Lovin);
 			// Sanctum wants a name, whatever the player or a mod did to this one.
 			if (Parts.Name.Length == 0)
@@ -107,7 +109,7 @@ namespace SanctumBridge
 		/// <summary>The same in every save of this world. Never leaves the game as it is.</summary>
 		public static string WorldId => Find.World.info.seedString + "|" + Find.World.info.persistentRandomValue;
 
-		private static string SourceOf(Pawn pawn)
+		internal static string SourceOf(Pawn pawn)
 		{
 			byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(WorldId + "|" + pawn.ThingID));
 			return "rw-" + Convert.ToHexString(hash, 0, 20).ToLowerInvariant();

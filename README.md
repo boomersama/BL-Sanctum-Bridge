@@ -45,16 +45,20 @@ You find the template in the card's editor, under **System overrides**, with a p
 
 What the **Log** tab says about a pawn becomes a lorebook in Sanctum, linked to the pawn's card. Each interaction is an entry, and so is each battle, with the pawn's part in it.
 
-- The order of an entry is the tick it happened on, and Sanctum sorts the entries of all books in a chat together. When the character and your persona are from the same save, their logs become one story, from the oldest event to the newest. What both were part of is told once.
-- The last 12 events are always in the chat. Small talk, animals and hunts don't count for that. Older events come up when the chat has the name of someone who was part of them.
-- A log uses up to 10% of the context, and the newest events go first. That is the book's own budget, so you can change it in Sanctum.
+- The order of an entry is the tick it happened on, and Sanctum sorts the entries of all books in a chat together. When the character and your persona are from the same save, their logs become one story, from the oldest event to the newest. An interaction between them is told once, and a battle from each side.
+- The last events are always in the chat: up to 12, or fewer when they are long. Small talk, animals and hunts don't count for that. Older events come up when one of the last 4 messages has the name of someone else who was part of them. Of the small talk, only the last 10 can. The entries before that are switched off, or there would be room for nothing else.
+- Those older events use up to 10% of the context, and the newest go first. That is the book's own budget, so you can change it in Sanctum.
 - The first entry says what day it is in the game.
 
 The game itself only remembers the last 150 interactions of the whole colony, and about 20 battles. The mod remembers up to 1000 events for each colonist, slave and prisoner, and 200 more of small talk and the like, in your save. When that is full, the oldest go, but what you sent before is still in Sanctum, up to 1500 events for each pawn. It starts when you first load a save with the mod, with what the game still knows by then.
 
-Entries that you edit or delete in Sanctum stay that way. When you go back to an earlier save, the next update takes out what now never happened, except for entries you edited. If you delete the whole lorebook, it isn't made again until you choose **Start a new log** on the plugin's page.
+Entries that you edit or delete in Sanctum stay that way. When you go back to an earlier save, the next update takes out what now never happened, except for entries you edited. When an event is in the logs of two people who talk to each other, the entry you edited is the one that is told, from the next update on. If you delete the whole lorebook, it isn't made again until you choose **Start a new log** on the plugin's page, which has that button after the next update.
 
-Romance, and everything that mods add to the log, only goes along when everyone in it was 18 or older at the time, both biologically and chronologically. If someone is under 18 in the game or on one of their cards, those entries come out of the lorebook, edited or not.
+Romance, and every interaction that comes from a mod, such as those of [RCP] Lovin', is for adults only:
+
+- It only goes along when everyone in it was 18 or older at the time, and still is, both biologically and chronologically.
+- When someone in it is under 18 in the game or on one of their cards, the next update takes it out of the lorebook, edited or not. That includes a card made with **Duplicate**, for as long as it uses the same lorebook. An age that isn't written as a number counts as under 18 here.
+- What comes from a mod is never in every chat. It only comes up in a chat of two whose cards both say 18 or older. So it stays out of group chats, and of chats where your persona has no age. Around the text of such an entry is the condition that sees to this.
 
 Don't want any of this? Turn off **Send what happens to people too** in the mod's settings. Then the mod remembers and sends nothing new.
 
@@ -62,13 +66,13 @@ Don't want any of this? Turn off **Send what happens to people too** in the mod'
 
 Send the same pawn again to update its card, portrait and log. Anything you changed or deleted in Sanctum stays that way, and the game tells you what it left alone. When a pawn no longer has something, such as a title, that field comes off the card. If you gave the field another title, or a macro on the card uses it, it stays and is empty.
 
-**Personas.** A persona that you make from a pawn's card with **Create persona** is updated along with it, and keeps being updated when you delete the character. It works the other way around too. A card made with **Duplicate** is yours alone, and the game leaves it as it is.
+**Personas.** A persona that you make from a pawn's card with **Copy to persona** is updated along with it, and keeps being updated when you delete the character. It works the other way around too, with **Copy to character**. A card made with **Duplicate** is yours alone, and the game leaves it as it is. Only when nothing else is left of a pawn, the game asks if you want to go on with that one.
 
-**Pictures.** The card gets a new portrait on every update. If you gave the card a picture of your own, that one stays, and the portrait goes in an image set named **RimWorld** on the card. You can switch to it in a chat with Sanctum's Alternate images plugin.
+**Pictures.** The card gets a new portrait on every update. If you gave the card a picture of your own, that one stays, and the portrait goes in an image set named **RimWorld** on the card. You can switch to it in a chat with Sanctum's Alternate images plugin. If you take that set off the card, it doesn't come back.
 
 Cards from earlier versions change to this format when you update them. The old description, personality and doubled fields go, unless you edited them or your own texts use them. If such a card has a context template of your own, its old description and personality stay, because only they tell the model about the pawn. Clear that template and update again to change to the new one.
 
-The Lovin' fields come off the card, edited or not, when someone is under 18 in the game or on the card.
+The Lovin' fields come off the card, edited or not, when someone is under 18 in the game or on the card, or when you wrote an age that isn't a number.
 
 ## Setup
 
@@ -90,8 +94,8 @@ If **Characters** is already open in Sanctum, reload it to see new and updated c
 - The mod uses the same local address as Sanctum's own pages, which Sanctum opens to programs on your computer. There is no extra way in, and nothing changes for other devices and websites.
 - Turn the plugin off, and the mod sends nothing.
 - The plugin's only permission is a place in Sanctum's menu. It keeps a list of who was sent (name, colony, time, cards, lorebook and the titles of their last 5 log entries) and hashes of what was sent for each part of their card, to tell your edits from the game's.
-- The card itself has the number of its last update, the id of its lorebook, and a random id that it shares with a persona made from it. A card that you export brings its lorebook along, as Sanctum does with every linked lorebook. Take the lorebook off the card first if the log is not for others.
-- Text from the game can't run as a macro or a template in Sanctum: curly braces are left out. The card's context template is always the same and has nothing from the game in it.
+- The card itself has the number of its last update, the id of its lorebook, and a random id that it shares with a persona made from it. An entry in a lorebook that is for adults only has a hash for each person in it. A card that you export brings its lorebook along, as Sanctum does with every linked lorebook. Take the lorebook off the card first if the log is not for others.
+- Text from the game can't run as a macro or a template in Sanctum: curly braces are left out. The card's context template, and the condition around what mods say, are always the same and have nothing from the game in them.
 - A pawn, and each event in a log, is recognized by a hash. World seeds and save names are not sent. The colony's name and the in-game date are.
 
 ## Performance

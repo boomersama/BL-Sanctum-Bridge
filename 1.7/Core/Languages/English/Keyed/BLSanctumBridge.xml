@@ -7,7 +7,7 @@
 	<BLSanctumBridge.UpdatedAll>Updated {0}'s {1} cards in Sanctum.</BLSanctumBridge.UpdatedAll>
 	<BLSanctumBridge.LogEntry>One new log entry.</BLSanctumBridge.LogEntry>
 	<BLSanctumBridge.LogEntries>{0} new log entries.</BLSanctumBridge.LogEntries>
-	<BLSanctumBridge.Beside>Your own picture stays on the card, and the new portrait is in its image set RimWorld.</BLSanctumBridge.Beside>
+	<BLSanctumBridge.Beside>The picture on the card stays, and the new portrait is in its image set RimWorld.</BLSanctumBridge.Beside>
 	<BLSanctumBridge.Kept>Kept your own changes to: {0}.</BLSanctumBridge.Kept>
 	<BLSanctumBridge.Incomplete>Some details could not be read. The log says which.</BLSanctumBridge.Incomplete>
 	<BLSanctumBridge.NotSent>Could not send {0} to Sanctum. {1}</BLSanctumBridge.NotSent>

@@ -30,6 +30,8 @@ namespace SanctumBridge.Tests
 		public (int status, string body)? Always;
 		/// <summary>The one request that fails, counted from now on.</summary>
 		public int FailAt = -1;
+		/// <summary>What someone does in Sanctum just before each request, which it gets the body of.</summary>
+		public Action<string> Meanwhile;
 
 		public FakeSanctum()
 		{
@@ -67,6 +69,7 @@ namespace SanctumBridge.Tests
 		private (int, byte[]) Answer(string method, string url, byte[] body)
 		{
 			Asked.Add(method + " " + url);
+			Meanwhile?.Invoke(Encoding.UTF8.GetString(body));
 			(int, byte[]) Say(int status, string json) => (status, Encoding.UTF8.GetBytes(json));
 			JsonObject Sent() => JsonNode.Parse(body).AsObject();
 			if (Always is (int status, string text))
@@ -253,12 +256,15 @@ namespace SanctumBridge.Tests
 			Assert.Equal("embeded://assets/x_alt/images/mine.png", (string)Assert.Single(Assets("card-0"))["uri"]);
 			Assert.Empty(sanctum.Assets);
 
-			// The portrait that was taken off comes back only when there is a new one.
+			// A portrait that was taken off doesn't come back, not even a new one.
 			sanctum.Cards["card-0"]["data"]["assets"] = new JsonArray();
 			await Send(Vera(picture: 2), Existing.Update);
 			Assert.Single(Assets("card-0"));
 			sanctum.Cards["card-0"]["data"]["assets"] = new JsonArray();
 			await Send(Vera(picture: 2), Existing.Update);
+			Assert.Empty(Assets("card-0"));
+			Sent sent = await Send(Vera(picture: 3), Existing.Update);
+			Assert.Equal((false, "picture"), (sent.Beside, string.Join(' ', sent.Kept)));
 			Assert.Empty(Assets("card-0"));
 		}
 

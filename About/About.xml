@@ -7,7 +7,7 @@
 
 Open a pawn's Bio tab and click the card button at the top right. Sanctum gets the pawn's portrait and everything in the bio, each as a field of its own: name, age, xenotype, backstories, traits, skills and passions, what they are incapable of, abilities, faction, ideoligion, titles and records. With [RCP] Lovin', the lines of its Lovin' tab go along too, only for people who are 18 or older. The description and personality stay empty for you to write. Send the same pawn again to bring its card, its portrait and its log up to date, also for a persona you made from it. What you changed or deleted in Sanctum stays that way.
 
-What the Log tab says about a pawn becomes a lorebook in Sanctum, with an entry for each interaction and battle, in the order they happened. The mod remembers this in your save for much longer than the game does. When two people from the same save talk, their logs become one story. You can turn this off in the mod settings.
+What the Log tab says about a pawn becomes a lorebook in Sanctum, with an entry for each interaction and battle, in the order they happened. The mod remembers this in your save for much longer than the game does. When two people from the same save talk, their logs become one story. Romance, and what mods add to the log, only goes along between people who are 18 or older. You can turn all of this off in the mod settings.
 
 Setup: Sanctum needs the Sanctum Bridge plugin. In Sanctum, open Plugins, paste https://github.com/boomersama/sanctum-rimworld-bridge, choose Install from git and turn it on. Options > Mod settings > [BL] Sanctum Bridge has a connection test.
 

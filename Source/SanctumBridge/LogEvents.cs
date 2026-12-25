@@ -23,24 +23,34 @@ namespace SanctumBridge
 		public bool Everyday;
 		/// <summary>Romance, and everything from mods. Nobody under 18 was part of it.</summary>
 		public bool Adults;
+		/// <summary>From a mod, so nobody knows how explicit it is. Those are for adults, too.</summary>
+		public bool Explicit;
+		/// <summary>
+		/// Everyone who was part of something for adults, by <see cref="PawnCard.Source"/>. They can
+		/// be under 18 later on: the game has ways to make people younger.
+		/// </summary>
+		public List<string> People = new List<string>();
 
-		public string Pack() => string.Join(Between, Id, Tick.ToString(), (Everyday ? "e" : "") + (Adults ? "a" : ""),
-			Date, Label, Text, string.Join(BetweenKeys, Keys));
+		public string Pack() => string.Join(Between, Id, Tick.ToString(),
+			(Everyday ? "e" : "") + (Adults ? "a" : "") + (Explicit ? "x" : ""), Date, Label, Text,
+			string.Join(BetweenKeys, Keys), string.Join(BetweenKeys, People));
 
 		/// <summary>An event from <see cref="Pack"/>, or null when it isn't one.</summary>
 		public static LogEvent Unpack(string packed)
 		{
 			string[] all = packed.Split(Between);
-			return all.Length != 7 || all[0].Length == 0 || !int.TryParse(all[1], out int tick) ? null : new LogEvent
+			return all.Length != 8 || all[0].Length == 0 || !int.TryParse(all[1], out int tick) ? null : new LogEvent
 			{
 				Id = all[0],
 				Tick = tick,
 				Everyday = all[2].Contains('e'),
 				Adults = all[2].Contains('a'),
+				Explicit = all[2].Contains('x'),
 				Date = all[3],
 				Label = all[4],
 				Text = all[5],
-				Keys = all[6].Split(BetweenKeys, StringSplitOptions.RemoveEmptyEntries).ToList()
+				Keys = all[6].Split(BetweenKeys, StringSplitOptions.RemoveEmptyEntries).ToList(),
+				People = all[7].Split(BetweenKeys, StringSplitOptions.RemoveEmptyEntries).ToList()
 			};
 		}
 	}
